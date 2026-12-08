@@ -31,7 +31,6 @@ export const events = pgTable(
     deadlineAt: timestamp("deadline_at", { withTimezone: true }),
     endedAt: timestamp("ended_at", { withTimezone: true }),
     createdBy: text("created_by").notNull(),
-    e2bApiKey: text("e2b_api_key"),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
@@ -320,19 +319,24 @@ export const runnerPool = pgTable(
   ],
 );
 
-export const approvedOrganizers = pgTable(
-  "approved_organizers",
+export const userRoles = pgTable(
+  "user_roles",
   {
-    id: uuid("id").primaryKey().defaultRandom(),
-    email: text("email").notNull(),
-    note: text("note"),
+    userId: text("user_id").primaryKey(),
+    role: text("role").notNull().default("participant"),
+    e2bApiKey: text("e2b_api_key"),
     createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
   },
   (t) => [
-    uniqueIndex("approved_organizers_email_unique").on(t.email),
-    index("approved_organizers_email_lower_idx").on(sql`lower(${t.email})`),
+    check(
+      "user_roles_role_check",
+      sql`${t.role} in ('organizer', 'participant')`,
+    ),
   ],
 );
 
@@ -348,5 +352,5 @@ export const schema = {
   submissionSnippets,
   violations,
   runnerPool,
-  approvedOrganizers,
+  userRoles,
 };

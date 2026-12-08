@@ -7,7 +7,6 @@ import {
   createEventAction,
   type CreateEventState,
 } from "@/app/admin/events/actions";
-import { E2BApiKeyGuide } from "@/components/e2b-api-key-guide";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardText, CardTitle } from "@/components/ui/card";
@@ -74,29 +73,8 @@ export function CreateEventForm() {
 
               <Button type="submit" disabled={pending}>
                 <Plus />
-                {pending ? "Creating…" : "Create event"}
+                {pending ? "Creating..." : "Create event"}
               </Button>
-            </div>
-
-            <div className="mt-2 flex flex-col gap-3 rounded-lg border border-border/80 bg-muted/20 p-4">
-              <Field
-                label="E2B API Key (BYOK - Optional)"
-                hint={
-                  <>
-                    If left blank, code runs fall back to the platform
-                    environment variable <code>E2B_API_KEY</code>.
-                  </>
-                }
-              >
-                <Input
-                  name="e2bApiKey"
-                  type="password"
-                  placeholder="e2b_... (leaves blank to use platform default)"
-                  autoComplete="off"
-                />
-              </Field>
-
-              <E2BApiKeyGuide />
             </div>
 
             {state && "error" in state ? (

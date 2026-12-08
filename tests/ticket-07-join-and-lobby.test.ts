@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import { eq, sql } from "drizzle-orm";
 import { joinEventByCode } from "@/lib/participants/join";
 import { loadParticipantContext } from "@/lib/participants/queries";
@@ -12,22 +12,17 @@ import { db, useCleanDatabase } from "./helpers/db";
 import {
   insertEvent,
   insertParticipant,
+  insertUserRole,
   testUser,
 } from "./helpers/factories";
 
 useCleanDatabase();
 
-const originalAdminEmails = process.env.ADMIN_EMAILS;
-
 const organizer = testUser({ email: "organizer@example.com" });
 const solver = testUser({ email: "solver@example.com", name: "Sam Solver" });
 
-beforeEach(() => {
-  process.env.ADMIN_EMAILS = organizer.email;
-});
-
-afterEach(() => {
-  process.env.ADMIN_EMAILS = originalAdminEmails;
+beforeEach(async () => {
+  await insertUserRole(organizer.id, "organizer");
 });
 
 async function countParticipants(eventId: string): Promise<number> {

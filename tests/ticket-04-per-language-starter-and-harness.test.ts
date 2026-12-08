@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { LANGUAGES } from "@/lib/languages";
@@ -9,15 +9,19 @@ import { assembleRunProgram } from "@/lib/problems/program";
 import { languageCoverage } from "@/lib/problems/coverage";
 import { ProblemCompleteness } from "@/components/problem-completeness";
 import { LanguagePairFields } from "@/components/language-pair-fields";
-import { insertEvent, insertStarter, testUser, type TestUser } from "./helpers/factories";
+import {
+  insertEvent,
+  insertStarter,
+  insertUserRole,
+  testUser,
+  type TestUser,
+} from "./helpers/factories";
 import { db, useCleanDatabase } from "./helpers/db";
 import { eq } from "drizzle-orm";
 import { events } from "@/lib/db/schema";
 import { drafts, submissionSnippets } from "@/lib/db/schema";
 
 useCleanDatabase();
-
-const originalAdminEmails = process.env.ADMIN_EMAILS;
 
 const organizer = testUser({ email: "organizer@example.com" });
 const participant = testUser({ email: "solver@example.com" });
@@ -49,12 +53,8 @@ target = int(input())
 print(*two_sum(nums, target))
 `;
 
-beforeEach(() => {
-  process.env.ADMIN_EMAILS = organizer.email;
-});
-
-afterEach(() => {
-  process.env.ADMIN_EMAILS = originalAdminEmails;
+beforeEach(async () => {
+  await insertUserRole(organizer.id, "organizer");
 });
 
 async function draftProblem() {
@@ -163,7 +163,7 @@ describe("per-language starter code and harness", () => {
   it("only lets the owning organizer edit starters while the event is a draft", async () => {
     const { problem } = await draftProblem();
     const otherOrganizer = testUser({ email: "other-organizer@example.com" });
-    process.env.ADMIN_EMAILS = `${organizer.email},${otherOrganizer.email}`;
+    await insertUserRole(otherOrganizer.id, "organizer");
 
     await expect(
       saveProblemStarter(actor(participant), problem.id, "python", {

@@ -201,7 +201,7 @@ describe("E2B provider configuration", () => {
     const provider = createE2BSandboxProvider({ apiKey: "" });
 
     await expect(provider.create()).rejects.toMatchObject({
-      code: "runner_not_configured",
+      code: "e2b_api_key_required",
       status: 503,
     });
   });

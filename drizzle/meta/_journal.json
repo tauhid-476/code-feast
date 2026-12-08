@@ -36,6 +36,13 @@
       "when": 1793618254689,
       "tag": "0004_wild_zemo",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796737721891,
+      "tag": "0005_previous_nightcrawler",
+      "breakpoints": true
     }
   ]
 }

@@ -1,12 +1,12 @@
 import { and, asc, eq, inArray } from "drizzle-orm";
 import { getDb } from "@/lib/db/client";
+import { getUserRole } from "@/lib/auth/user-role";
 import {
   events,
   participants,
   problemFigures,
   problems,
 } from "@/lib/db/schema";
-import { isApprovedOrganizer } from "@/lib/organizers/whitelist";
 import {
   type Figure,
   type FigureActor,
@@ -133,7 +133,7 @@ export async function canReadFigure(
 
   if (
     row.createdBy === actor.id &&
-    (await isApprovedOrganizer(actor.email))
+    (await getUserRole(actor.id)) === "organizer"
   ) {
     return toFigure(row.figure);
   }

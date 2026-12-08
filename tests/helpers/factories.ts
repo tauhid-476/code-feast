@@ -7,6 +7,7 @@ import {
   problemStarters,
   problems,
   testCases,
+  userRoles,
 } from "@/lib/db/schema";
 
 /**
@@ -35,6 +36,22 @@ export function testUser(overrides: Partial<TestUser> = {}): TestUser {
     email,
     name: overrides.name ?? email.split("@")[0],
   };
+}
+
+export async function insertUserRole(
+  userId: string,
+  role: "organizer" | "participant",
+  e2bApiKey: string | null = null,
+): Promise<typeof userRoles.$inferSelect> {
+  const [row] = await db
+    .insert(userRoles)
+    .values({ userId, role, e2bApiKey })
+    .onConflictDoUpdate({
+      target: userRoles.userId,
+      set: { role, e2bApiKey, updatedAt: new Date() },
+    })
+    .returning();
+  return row;
 }
 
 export async function insertEvent(

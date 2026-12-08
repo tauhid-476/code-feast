@@ -23,7 +23,6 @@ export async function createEventAction(
   formData: FormData,
 ): Promise<CreateEventState> {
   const organizer = await requireOrganizer();
-  const e2bApiKey = formData.get("e2bApiKey");
 
   try {
     const event = await createEvent(
@@ -31,7 +30,6 @@ export async function createEventAction(
       {
         title: String(formData.get("title") ?? ""),
         durationMinutes: Number(formData.get("durationMinutes")),
-        e2bApiKey: typeof e2bApiKey === "string" ? e2bApiKey : undefined,
       },
     );
     revalidatePath("/admin/events");
@@ -49,7 +47,6 @@ export async function updateEventSettingsAction(
   const organizer = await requireOrganizer();
   const title = formData.get("title");
   const durationMinutes = formData.get("durationMinutes");
-  const e2bApiKey = formData.get("e2bApiKey");
 
   try {
     await updateEventSettings(
@@ -61,7 +58,6 @@ export async function updateEventSettingsAction(
           durationMinutes !== null && durationMinutes !== ""
             ? Number(durationMinutes)
             : undefined,
-        e2bApiKey: typeof e2bApiKey === "string" ? e2bApiKey : undefined,
       },
     );
     revalidatePath(`/admin/events/${eventId}`);

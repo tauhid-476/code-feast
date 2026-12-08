@@ -1,6 +1,6 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/app/admin/events/[id]/review/actions", () => ({
   toggleShortlistAction: vi.fn(),
@@ -29,6 +29,7 @@ import {
   insertProblem,
   insertStarter,
   insertTestCase,
+  insertUserRole,
   testUser,
 } from "./helpers/factories";
 import {
@@ -37,8 +38,6 @@ import {
 } from "./helpers/fake-sandbox-provider";
 
 useCleanDatabase();
-
-const originalAdminEmails = process.env.ADMIN_EMAILS;
 
 const organizer = testUser({ email: "organizer@example.com" });
 const actor = { id: organizer.id, email: organizer.email };
@@ -121,12 +120,9 @@ async function seedContestWithProblem(organizerId = organizer.id, customCode?: s
   return { event, problem };
 }
 
-beforeEach(() => {
-  process.env.ADMIN_EMAILS = `${organizer.email},${otherOrganizer.email}`;
-});
-
-afterEach(() => {
-  process.env.ADMIN_EMAILS = originalAdminEmails;
+beforeEach(async () => {
+  await insertUserRole(organizer.id, "organizer", "e2b_test_key_1234");
+  await insertUserRole(otherOrganizer.id, "organizer", "e2b_test_key_5678");
 });
 
 describe("Ticket 17: Re-run a submission", () => {

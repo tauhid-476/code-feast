@@ -8,6 +8,7 @@ import { EventStatusBadge } from "@/components/event-status-badge";
 import { Alert, AlertDescription, AlertTitle } from "@/components/legacy-ui/alert";
 import { Button } from "@/components/legacy-ui/button";
 import { requireOrganizer } from "@/lib/auth/guards";
+import { hasOrganizerE2bKey } from "@/lib/auth/user-role";
 import { getEventHealth } from "@/lib/events/live";
 
 export const dynamic = "force-dynamic";
@@ -18,7 +19,10 @@ export default async function AdminEventLivePage({
   const organizer = await requireOrganizer();
   const { id } = await params;
 
-  const view = await getEventHealth(organizer.id, id);
+  const [view, hasE2bKey] = await Promise.all([
+    getEventHealth(organizer.id, id),
+    hasOrganizerE2bKey(organizer.id),
+  ]);
   if (!view) notFound();
 
   const { event, health, eliminated } = view;
@@ -111,6 +115,7 @@ export default async function AdminEventLivePage({
         deadlineAt={event.deadlineAt?.toISOString() ?? null}
         endedAt={event.endedAt?.toISOString() ?? null}
         deadlineReached={deadlineReached}
+        hasE2bKey={hasE2bKey}
       />
 
       <EliminatedParticipantsCard

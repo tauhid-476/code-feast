@@ -1,40 +1,73 @@
-import { afterEach, describe, expect, it } from "vitest";
-import { isOrganizerEmail } from "@/lib/env";
+import { describe, expect, it } from "vitest";
 import { landingFor, type Viewer } from "@/lib/auth/roles";
+import {
+  assertOrganizerRole,
+  getUserRole,
+  setOrganizerE2bKey,
+  setUserRole,
+} from "@/lib/auth/user-role";
+import { createEvent } from "@/lib/events/manage";
 import { listOrganizerEvents } from "@/lib/events/queries";
-import { insertEvent } from "./helpers/factories";
+import { joinEventByCode } from "@/lib/participants/join";
 import { useCleanDatabase } from "./helpers/db";
+import { insertEvent, insertUserRole, testUser } from "./helpers/factories";
 
 useCleanDatabase();
 
-const originalAdminEmails = process.env.ADMIN_EMAILS;
-
-afterEach(() => {
-  process.env.ADMIN_EMAILS = originalAdminEmails;
-});
-
-describe("organizer role gate", () => {
-  it("treats every email in ADMIN_EMAILS as an organizer, case-insensitively", () => {
-    process.env.ADMIN_EMAILS = " First@Example.com , second@example.com ";
-
-    expect(isOrganizerEmail("first@example.com")).toBe(true);
-    expect(isOrganizerEmail("SECOND@EXAMPLE.COM")).toBe(true);
-    expect(isOrganizerEmail("someone@example.com")).toBe(false);
-    expect(isOrganizerEmail(null)).toBe(false);
+describe("self-serve role selection", () => {
+  it("defaults users without a stored role row to participant", async () => {
+    const user = testUser();
+    await expect(getUserRole(user.id)).resolves.toBe("participant");
   });
 
-  it("grants the organizer role from the list alone, with no code change", () => {
-    process.env.ADMIN_EMAILS = "organizer@example.com";
-    expect(isOrganizerEmail("organizer@example.com")).toBe(true);
+  it("allows any account to sign up or sign in as organizer or participant", async () => {
+    const user = testUser();
 
-    // Adding a second email is the whole migration.
-    process.env.ADMIN_EMAILS = "organizer@example.com, co-organizer@example.com";
-    expect(isOrganizerEmail("co-organizer@example.com")).toBe(true);
+    await expect(setUserRole(user.id, "organizer")).resolves.toBe("organizer");
+    await expect(getUserRole(user.id)).resolves.toBe("organizer");
+    await expect(assertOrganizerRole(user.id, "create an event")).resolves.toBeUndefined();
+
+    await expect(setUserRole(user.id, "participant")).resolves.toBe("participant");
+    await expect(getUserRole(user.id)).resolves.toBe("participant");
+    await expect(
+      assertOrganizerRole(user.id, "create an event"),
+    ).rejects.toMatchObject({ code: "not_organizer", status: 403 });
   });
 
-  it("treats an empty ADMIN_EMAILS as no organizers", () => {
-    process.env.ADMIN_EMAILS = "";
-    expect(isOrganizerEmail("anyone@example.com")).toBe(false);
+  it("preserves an organizer's saved E2B API key when switching roles", async () => {
+    const user = testUser();
+    await setUserRole(user.id, "organizer");
+    await setOrganizerE2bKey(user.id, "e2b_preserved_key_123");
+
+    await setUserRole(user.id, "participant");
+    await setUserRole(user.id, "organizer");
+
+    const event = await createEvent(
+      { id: user.id, email: user.email },
+      { title: "Preserved Key Contest", durationMinutes: 60 },
+    );
+    expect(event.title).toBe("Preserved Key Contest");
+  });
+
+  it("blocks a user from joining an event they created even after switching to participant", async () => {
+    const user = testUser({ email: "creator@example.com", name: "Creator" });
+    await insertUserRole(user.id, "organizer");
+
+    const event = await createEvent(
+      { id: user.id, email: user.email },
+      { title: "My Own Event", durationMinutes: 60 },
+    );
+
+    await setUserRole(user.id, "participant");
+
+    await expect(
+      joinEventByCode({
+        userId: user.id,
+        displayName: user.name,
+        email: user.email,
+        code: event.code,
+      }),
+    ).rejects.toMatchObject({ code: "organizer_cannot_join", status: 403 });
   });
 });
 

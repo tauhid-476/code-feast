@@ -7,11 +7,11 @@ import {
   testCases,
 } from "@/lib/db/schema";
 import { DomainError } from "@/lib/errors";
+import { assertOrganizerRole } from "@/lib/auth/user-role";
 import {
   reconcileFiguresInTransaction,
   removeFigureObjects,
 } from "@/lib/figures/manage";
-import { isApprovedOrganizer } from "@/lib/organizers/whitelist";
 import { LANGUAGE_LABELS, isLanguage, type Language } from "@/lib/languages";
 import {
   getProblem,
@@ -74,13 +74,7 @@ async function lockDraftEvent(
 }
 
 async function assertOrganizer(actor: ProblemActor, action: string): Promise<void> {
-  if (!(await isApprovedOrganizer(actor.email))) {
-    throw new DomainError(
-      "not_organizer",
-      `Only an organizer can ${action}.`,
-      403,
-    );
-  }
+  await assertOrganizerRole(actor.id, action);
 }
 
 /**

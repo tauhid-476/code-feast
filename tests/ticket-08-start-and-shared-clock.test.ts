@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
 import { startEvent, extendDeadline, endEvent } from "@/lib/events/clock";
 import { getEventHealth } from "@/lib/events/live";
@@ -20,12 +20,11 @@ import {
   insertProblem,
   insertStarter,
   insertTestCase,
+  insertUserRole,
   testUser,
 } from "./helpers/factories";
 
 useCleanDatabase();
-
-const originalAdminEmails = process.env.ADMIN_EMAILS;
 
 const organizer = testUser({ email: "organizer@example.com" });
 const actor = { id: organizer.id, email: organizer.email };
@@ -33,12 +32,8 @@ const solver = testUser({ email: "solver@example.com", name: "Sam Solver" });
 
 const startsAt = new Date("2026-10-28T18:00:00.000Z");
 
-beforeEach(() => {
-  process.env.ADMIN_EMAILS = organizer.email;
-});
-
-afterEach(() => {
-  process.env.ADMIN_EMAILS = originalAdminEmails;
+beforeEach(async () => {
+  await insertUserRole(organizer.id, "organizer", "e2b_test_key_1234");
 });
 
 describe("start", () => {
@@ -105,7 +100,7 @@ describe("start", () => {
 
   it("refuses an organizer who does not own the event", async () => {
     const otherOrganizer = testUser({ email: "other-organizer@example.com" });
-    process.env.ADMIN_EMAILS = `${organizer.email},${otherOrganizer.email}`;
+    await insertUserRole(otherOrganizer.id, "organizer", "e2b_other_key_1234");
     const event = await insertEvent({ createdBy: organizer.id, code: "OWNER1" });
 
     await expect(
@@ -393,9 +388,9 @@ describe("live health", () => {
       lockedAt,
     });
     await db.insert(runnerPool).values([
-      { sandboxId: "sandbox-ready-1", state: "ready" },
-      { sandboxId: "sandbox-ready-2", state: "ready" },
-      { sandboxId: "sandbox-claimed-1", state: "claimed" },
+      { eventId: event.id, sandboxId: "sandbox-ready-1", state: "ready" },
+      { eventId: event.id, sandboxId: "sandbox-ready-2", state: "ready" },
+      { eventId: event.id, sandboxId: "sandbox-claimed-1", state: "claimed" },
     ]);
 
     await startEvent(actor, event.id, { now: startsAt });

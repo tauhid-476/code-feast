@@ -1,8 +1,8 @@
 import { and, eq } from "drizzle-orm";
+import { assertOrganizerRole } from "@/lib/auth/user-role";
 import { getDb } from "@/lib/db/client";
 import { events, problems } from "@/lib/db/schema";
 import { DomainError } from "@/lib/errors";
-import { isApprovedOrganizer } from "@/lib/organizers/whitelist";
 import type { ProblemActor } from "@/lib/problems/manage";
 import {
   runAgainstSamples,
@@ -32,13 +32,7 @@ export async function testProblem(
   input: TestProblemInput,
   options: RunOptions = {},
 ): Promise<RunResult> {
-  if (!(await isApprovedOrganizer(actor.email))) {
-    throw new DomainError(
-      "not_organizer",
-      "Only an organizer can test a problem.",
-      403,
-    );
-  }
+  await assertOrganizerRole(actor.id, "test a problem");
 
   // Join the event so "not mine" and "not this event" share one 404: a second
   // organizer learns nothing about another's problems.

@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
 import { events } from "@/lib/db/schema";
 import {
@@ -19,13 +19,12 @@ import {
   insertFigure,
   insertParticipant,
   insertProblem,
+  insertUserRole,
   testUser,
   type TestUser,
 } from "./helpers/factories";
 
 useCleanDatabase();
-
-const originalAdminEmails = process.env.ADMIN_EMAILS;
 
 const organizer = testUser({ email: "organizer@example.com" });
 const otherOrganizer = testUser({ email: "co-organizer@example.com" });
@@ -44,12 +43,8 @@ const twoCases = [
 const startsAt = new Date("2026-10-31T10:00:00.000Z");
 const deadlineAt = addMinutes(startsAt, 90);
 
-beforeEach(() => {
-  process.env.ADMIN_EMAILS = organizer.email;
-});
-
-afterEach(() => {
-  process.env.ADMIN_EMAILS = originalAdminEmails;
+beforeEach(async () => {
+  await insertUserRole(organizer.id, "organizer");
 });
 
 async function draftProblem() {
@@ -403,7 +398,7 @@ describe("Ticket 20: Figures in a problem statement", () => {
       const { event, problem } = await draftProblem();
       const figure = await insertFigure(problem.id, { storageKey: "key" });
       await insertParticipant(event.id, solver);
-      process.env.ADMIN_EMAILS = `${organizer.email},${otherOrganizer.email}`;
+      await insertUserRole(otherOrganizer.id, "organizer");
 
       expect(await canReadFigure(actor(organizer), figure.id)).not.toBeNull();
       expect(await canReadFigure(actor(solver), figure.id)).toBeNull();

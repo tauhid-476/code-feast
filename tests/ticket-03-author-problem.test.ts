@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
 import { events } from "@/lib/db/schema";
 import {
@@ -8,12 +8,15 @@ import {
   type ProblemActor,
 } from "@/lib/problems/manage";
 import { listProblems } from "@/lib/problems/queries";
-import { insertEvent, testUser, type TestUser } from "./helpers/factories";
+import {
+  insertEvent,
+  insertUserRole,
+  testUser,
+  type TestUser,
+} from "./helpers/factories";
 import { db, useCleanDatabase } from "./helpers/db";
 
 useCleanDatabase();
-
-const originalAdminEmails = process.env.ADMIN_EMAILS;
 
 const organizer = testUser({ email: "organizer@example.com" });
 const participant = testUser({ email: "solver@example.com" });
@@ -27,12 +30,8 @@ const twoCases = [
   { input: "3 2 4\n6\n", expectedOutput: "1 2\n" },
 ];
 
-beforeEach(() => {
-  process.env.ADMIN_EMAILS = organizer.email;
-});
-
-afterEach(() => {
-  process.env.ADMIN_EMAILS = originalAdminEmails;
+beforeEach(async () => {
+  await insertUserRole(organizer.id, "organizer");
 });
 
 describe("author a problem", () => {
