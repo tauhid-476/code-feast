@@ -195,7 +195,7 @@ async function runCase(
         exitCode: result.exitCode,
         ms: result.ms,
         pass: result.exitCode === 0 && outputMatches(actual, sample.expected),
-        variables: sample.variables ?? null,
+        ...(sample.variables ? { variables: sample.variables } : {}),
       },
     };
   } catch (error) {
@@ -211,7 +211,7 @@ async function runCase(
           // The case burned its whole allowance; that is its duration.
           ms: runner.caseTimeoutMs,
           pass: false,
-          variables: sample.variables ?? null,
+          ...(sample.variables ? { variables: sample.variables } : {}),
         },
       };
     }

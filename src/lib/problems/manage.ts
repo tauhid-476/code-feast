@@ -2,6 +2,7 @@ import { and, asc, eq, sql } from "drizzle-orm";
 import { getDb } from "@/lib/db/client";
 import {
   events,
+  problemFigures,
   problemStarters,
   problems,
   testCases,
@@ -12,6 +13,7 @@ import {
   reconcileFiguresInTransaction,
   removeFigureObjects,
 } from "@/lib/figures/manage";
+import type { FigureStorage } from "@/lib/figures/storage";
 import { LANGUAGE_LABELS, isLanguage, type Language } from "@/lib/languages";
 import {
   getProblem,
@@ -51,7 +53,7 @@ type Transaction = Parameters<
  * Locks the event row and re-checks draft status inside the write transaction.
  * Start (ticket 08) locks the same row, so a save cannot land after the freeze.
  */
-async function lockDraftEvent(
+export async function lockDraftEvent(
   tx: Transaction,
   eventId: string,
 ): Promise<void> {
@@ -73,7 +75,7 @@ async function lockDraftEvent(
   }
 }
 
-async function assertOrganizer(actor: ProblemActor, action: string): Promise<void> {
+export async function assertOrganizer(actor: ProblemActor, action: string): Promise<void> {
   await assertOrganizerRole(actor.id, action);
 }
 
@@ -81,7 +83,7 @@ async function assertOrganizer(actor: ProblemActor, action: string): Promise<voi
  * Resolves an event the actor owns. Authoring is only legal while the event is
  * a draft, so every write funnels through here.
  */
-async function requireDraftEvent(
+export async function requireDraftEvent(
   actor: ProblemActor,
   eventId: string,
 ): Promise<{ id: string }> {
@@ -270,6 +272,7 @@ export async function createProblem(
 async function requireDraftProblem(
   actor: ProblemActor,
   problemId: string,
+  expectedEventId?: string,
 ): Promise<{ eventId: string }> {
   const [row] = await getDb()
     .select({
@@ -281,7 +284,7 @@ async function requireDraftProblem(
     .where(and(eq(problems.id, problemId), eq(events.createdBy, actor.id)))
     .limit(1);
 
-  if (!row) {
+  if (!row || (expectedEventId && row.eventId !== expectedEventId)) {
     throw new DomainError("problem_not_found", "Problem not found.", 404);
   }
   if (row.status !== "draft") {
@@ -423,6 +426,30 @@ export async function saveProblemStarter(
 }
 
 /**
+ * Rewrites problem positions in two phases so any future unique constraint on
+ * `(event_id, position)` cannot turn a reorder or deletion into a conflict.
+ */
+async function renumberProblemsInTransaction(
+  tx: Transaction,
+  eventId: string,
+  ordered: Array<{ id: string }>,
+): Promise<void> {
+  if (ordered.length === 0) return;
+
+  await tx
+    .update(problems)
+    .set({ position: sql`${problems.position} + 1000` })
+    .where(eq(problems.eventId, eventId));
+
+  for (const [position, row] of ordered.entries()) {
+    await tx
+      .update(problems)
+      .set({ position: position + 1 })
+      .where(eq(problems.id, row.id));
+  }
+}
+
+/**
  * Swaps a problem with its neighbour and renumbers the whole set. Positions
  * have no unique constraint, but the rewrite still happens in two phases so a
  * future constraint cannot turn a reorder into a duplicate-key failure.
@@ -461,18 +488,65 @@ export async function moveProblem(
     const next = [...ordered];
     [next[index], next[target]] = [next[target], next[index]];
 
-    await tx
-      .update(problems)
-      .set({ position: sql`${problems.position} + 1000` })
-      .where(eq(problems.eventId, eventId));
-
-    for (const [position, row] of next.entries()) {
-      await tx
-        .update(problems)
-        .set({ position: position + 1 })
-        .where(eq(problems.id, row.id));
-    }
+    await renumberProblemsInTransaction(tx, eventId, next);
   });
+
+  return listProblems(eventId);
+}
+
+export type DeleteProblemOptions = {
+  /** Optional event scope check when called from an event-scoped action. */
+  eventId?: string;
+  /** Tests inject an in-memory store; production falls back to the bucket. */
+  storage?: FigureStorage | null;
+};
+
+/**
+ * Deletes a problem from a draft event, renumbers the remaining problems in
+ * contiguous 1-based order, and removes any orphaned figure objects after the
+ * transaction commits.
+ */
+export async function deleteProblem(
+  actor: ProblemActor,
+  problemId: string,
+  options: DeleteProblemOptions = {},
+): Promise<ProblemSummary[]> {
+  await assertOrganizer(actor, "delete a problem");
+  const { eventId } = await requireDraftProblem(
+    actor,
+    problemId,
+    options.eventId,
+  );
+
+  const removedFigureKeys = await getDb().transaction(async (tx) => {
+    await lockDraftEvent(tx, eventId);
+
+    const figureRows = await tx
+      .select({ storageKey: problemFigures.storageKey })
+      .from(problemFigures)
+      .where(eq(problemFigures.problemId, problemId));
+
+    const [deleted] = await tx
+      .delete(problems)
+      .where(and(eq(problems.id, problemId), eq(problems.eventId, eventId)))
+      .returning({ id: problems.id });
+
+    if (!deleted) {
+      throw new DomainError("problem_not_found", "Problem not found.", 404);
+    }
+
+    const remaining = await tx
+      .select({ id: problems.id })
+      .from(problems)
+      .where(eq(problems.eventId, eventId))
+      .orderBy(asc(problems.position), asc(problems.createdAt));
+
+    await renumberProblemsInTransaction(tx, eventId, remaining);
+
+    return figureRows.map((row) => row.storageKey);
+  });
+
+  await removeFigureObjects(removedFigureKeys, options.storage);
 
   return listProblems(eventId);
 }

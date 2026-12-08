@@ -109,3 +109,11 @@ Do not mock Postgres. Mock only the E2B transport and browser APIs.
 Local markdown in `docs/tickets/`. A ticket is done when every
 checkbox is ticked and its `Status:` line reads `resolved`. Append a short
 `## Notes` entry with the commit and anything the next reader needs.
+
+<!-- BEGIN:nextjs-agent-upgrade -->
+
+## Next.js upgrade reminders
+
+Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
+
+<!-- END:nextjs-agent-upgrade -->

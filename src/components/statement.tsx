@@ -5,6 +5,7 @@ import {
   FIGURE_ROUTE_PREFIX,
   type FigureDimensions,
 } from "@/lib/figures/types";
+import { LIBRARY_FIGURE_ROUTE_PREFIX } from "@/lib/problem-library/types";
 
 /**
  * The one Markdown renderer for Problem statements: the authoring preview, the
@@ -43,6 +44,21 @@ export function Statement({
             if (typeof src === "string" && src.startsWith(FIGURE_ROUTE_PREFIX)) {
               const id = src.slice(FIGURE_ROUTE_PREFIX.length);
               const dimensions = figures?.[id];
+              return (
+                <FigureImage
+                  src={src}
+                  alt={alt ?? ""}
+                  width={dimensions?.width ?? null}
+                  height={dimensions?.height ?? null}
+                />
+              );
+            }
+
+            if (
+              typeof src === "string" &&
+              src.startsWith(LIBRARY_FIGURE_ROUTE_PREFIX)
+            ) {
+              const dimensions = figures?.[src];
               return (
                 <FigureImage
                   src={src}
