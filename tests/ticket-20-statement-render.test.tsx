@@ -45,4 +45,16 @@ describe("Ticket 20: Statement figures", () => {
     expect(html).toContain('alt="Bare graph"');
     expect(html).not.toContain('width="');
   });
+
+  it("renders a bundled /api/library-figures reference as an image", () => {
+    const html = renderToStaticMarkup(
+      <Statement markdown="![Valid Sudoku board](/api/library-figures/valid-sudoku/board.png)" />,
+    );
+
+    expect(html).toContain("<img");
+    expect(html).toContain(
+      'src="/api/library-figures/valid-sudoku/board.png"',
+    );
+    expect(html).toContain('alt="Valid Sudoku board"');
+  });
 });

@@ -9,6 +9,7 @@ import { Button } from "@/components/legacy-ui/button";
 import { requireOrganizer } from "@/lib/auth/guards";
 import { figuresStorageConfigured } from "@/lib/env";
 import { getOrganizerEvent } from "@/lib/events/queries";
+import { listLibrarySectionsSummary } from "@/lib/problem-library/catalog";
 import { listProblems } from "@/lib/problems/queries";
 
 export const dynamic = "force-dynamic";
@@ -107,6 +108,7 @@ export default async function AdminEventPage({
         editable={editable}
         figuresEnabled={figuresStorageConfigured()}
         problems={problems}
+        librarySections={editable ? listLibrarySectionsSummary() : []}
       />
     </div>
   );

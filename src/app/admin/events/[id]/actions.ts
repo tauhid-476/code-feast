@@ -4,11 +4,10 @@ import { revalidatePath } from "next/cache";
 import { after } from "next/server";
 import { requireOrganizer } from "@/lib/auth/guards";
 import { actionError } from "@/lib/errors";
-import { testProblem } from "@/lib/problems/test";
-import { scheduleReplenish } from "@/lib/runner/pool";
-import type { RunResult } from "@/lib/runner/run";
+import { importLibraryProblems } from "@/lib/problem-library/import";
 import {
   createProblem,
+  deleteProblem,
   moveProblem,
   saveProblemStarter,
   updateProblem,
@@ -16,8 +15,14 @@ import {
   type ProblemInput,
   type StarterPairInput,
 } from "@/lib/problems/manage";
+import { testProblem } from "@/lib/problems/test";
+import { scheduleReplenish } from "@/lib/runner/pool";
+import type { RunResult } from "@/lib/runner/run";
 
 export type ProblemActionState = { error: string } | { ok: true };
+export type ImportLibraryProblemsActionState =
+  | { error: string }
+  | { ok: true; count: number };
 export type TestProblemActionState = { error: string } | { result: RunResult };
 
 function authoringPath(eventId: string): string {
@@ -83,6 +88,25 @@ export async function moveProblemAction(
   }
 }
 
+export async function deleteProblemAction(
+  eventId: string,
+  problemId: string,
+): Promise<ProblemActionState> {
+  const organizer = await requireOrganizer();
+
+  try {
+    await deleteProblem(
+      { id: organizer.id, email: organizer.email },
+      problemId,
+      { eventId },
+    );
+    revalidatePath(authoringPath(eventId));
+    return { ok: true };
+  } catch (error) {
+    return actionError(error);
+  }
+}
+
 export async function saveProblemStarterAction(
   eventId: string,
   problemId: string,
@@ -100,6 +124,25 @@ export async function saveProblemStarterAction(
     );
     revalidatePath(authoringPath(eventId));
     return { ok: true };
+  } catch (error) {
+    return actionError(error);
+  }
+}
+
+export async function importLibraryProblemsAction(
+  eventId: string,
+  slugs: string[],
+): Promise<ImportLibraryProblemsActionState> {
+  const organizer = await requireOrganizer();
+
+  try {
+    const created = await importLibraryProblems(
+      { id: organizer.id, email: organizer.email },
+      eventId,
+      slugs,
+    );
+    revalidatePath(authoringPath(eventId));
+    return { ok: true, count: created.length };
   } catch (error) {
     return actionError(error);
   }

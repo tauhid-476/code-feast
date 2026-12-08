@@ -24,6 +24,14 @@ _Avoid_: Event ID, invite, password, link
 One question inside an event, authored by the organizer, with a statement and a starter function per language.
 _Avoid_: Question, challenge, task, exercise
 
+**Problem Library**:
+The curated, read-only catalog of standard DSA problems grouped by topic that an organizer can browse and import into a draft event.
+_Avoid_: Question bank, problem bank, seed list, preset catalog
+
+**Library Problem**:
+One entry in the Problem Library, bundling a statement, optional bundled diagrams, two sample test cases, and starter code plus a harness for all three languages; importing it copies an independent Problem into the event.
+_Avoid_: Curated question, template problem, preset
+
 **Figure**:
 A display-only picture inside a Problem's statement, uploaded by the organizer and never part of any test input.
 _Avoid_: Image, diagram, picture, illustration, asset

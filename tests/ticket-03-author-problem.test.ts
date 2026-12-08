@@ -1,19 +1,25 @@
+import { randomUUID } from "node:crypto";
 import { beforeEach, describe, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
 import { events } from "@/lib/db/schema";
+import { listFigures } from "@/lib/figures/queries";
 import {
   createProblem,
+  deleteProblem,
   moveProblem,
+  saveProblemStarter,
   updateProblem,
   type ProblemActor,
 } from "@/lib/problems/manage";
 import { listProblems } from "@/lib/problems/queries";
 import {
   insertEvent,
+  insertFigure,
   insertUserRole,
   testUser,
   type TestUser,
 } from "./helpers/factories";
+import { FakeFigureStorage } from "./helpers/fake-figure-storage";
 import { db, useCleanDatabase } from "./helpers/db";
 
 useCleanDatabase();
@@ -338,5 +344,121 @@ describe("author a problem", () => {
         sampleCases: twoCases,
       }),
     ).rejects.toMatchObject({ code: "event_not_found" });
+  });
+
+  it("deletes a problem from a draft event, cleans up figures, and renumbers the remaining set", async () => {
+    const storage = new FakeFigureStorage();
+    const event = await insertEvent({ createdBy: organizer.id });
+    for (const title of ["Alpha", "Beta", "Gamma"]) {
+      await createProblem(actor(organizer), event.id, {
+        title,
+        statementMd: `${title} statement.`,
+        sampleCases: twoCases,
+      });
+    }
+
+    const [alpha, beta, gamma] = await listProblems(event.id);
+    await saveProblemStarter(actor(organizer), beta.id, "python", {
+      starterCode: "def solve():\n    pass\n",
+      harnessCode: "solve()\n",
+    });
+    const figure = await insertFigure(beta.id, { state: "ready" });
+    storage.put(figure.storageKey, "image/png");
+
+    const remaining = await deleteProblem(actor(organizer), beta.id, {
+      eventId: event.id,
+      storage,
+    });
+
+    expect(remaining.map((problem) => problem.title)).toEqual([
+      "Alpha",
+      "Gamma",
+    ]);
+    expect(remaining.map((problem) => problem.position)).toEqual([1, 2]);
+    expect(remaining.map((problem) => problem.id)).toEqual([
+      alpha.id,
+      gamma.id,
+    ]);
+
+    const reloaded = await listProblems(event.id);
+    expect(reloaded.map((problem) => [problem.id, problem.position])).toEqual([
+      [alpha.id, 1],
+      [gamma.id, 2],
+    ]);
+    await expect(listFigures(beta.id)).resolves.toHaveLength(0);
+    expect(storage.objects.has(figure.storageKey)).toBe(false);
+    expect(storage.removed).toContain(figure.storageKey);
+  });
+
+  it("refuses to delete a problem once the event is live or ended", async () => {
+    const draft = await insertEvent({ createdBy: organizer.id });
+    const problem = await createProblem(actor(organizer), draft.id, {
+      title: "Frozen",
+      statementMd: "Statement.",
+      sampleCases: twoCases,
+    });
+
+    await db
+      .update(events)
+      .set({ status: "live" })
+      .where(eq(events.id, draft.id));
+
+    await expect(
+      deleteProblem(actor(organizer), problem.id),
+    ).rejects.toMatchObject({ code: "event_not_draft" });
+
+    await db
+      .update(events)
+      .set({ status: "ended" })
+      .where(eq(events.id, draft.id));
+
+    await expect(
+      deleteProblem(actor(organizer), problem.id),
+    ).rejects.toMatchObject({ code: "event_not_draft" });
+
+    await expect(listProblems(draft.id)).resolves.toHaveLength(1);
+  });
+
+  it("refuses a participant actor, another organizer, or an unknown problem when deleting", async () => {
+    const event = await insertEvent({ createdBy: organizer.id });
+    const otherEvent = await insertEvent({
+      createdBy: testUser().id,
+      code: "OTHER1",
+    });
+    const problem = await createProblem(actor(organizer), event.id, {
+      title: "Mine",
+      statementMd: "Statement.",
+      sampleCases: twoCases,
+    });
+    const otherProblem = await createProblem(
+      actor(organizer),
+      event.id,
+      {
+        title: "Second",
+        statementMd: "Statement.",
+        sampleCases: twoCases,
+      },
+    );
+
+    await expect(
+      deleteProblem(actor(participant), problem.id),
+    ).rejects.toMatchObject({ code: "not_organizer" });
+
+    const secondOrganizer = testUser({ email: "other-org@example.com" });
+    await insertUserRole(secondOrganizer.id, "organizer");
+    await expect(
+      deleteProblem(actor(secondOrganizer), problem.id),
+    ).rejects.toMatchObject({ code: "problem_not_found" });
+
+    await expect(
+      deleteProblem(actor(organizer), problem.id, { eventId: otherEvent.id }),
+    ).rejects.toMatchObject({ code: "problem_not_found" });
+
+    await expect(
+      deleteProblem(actor(organizer), randomUUID()),
+    ).rejects.toMatchObject({ code: "problem_not_found" });
+
+    expect(otherProblem.position).toBe(2);
+    await expect(listProblems(event.id)).resolves.toHaveLength(2);
   });
 });
