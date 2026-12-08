@@ -18,10 +18,10 @@ The system does four things: authoring, entry, solving under a clock, and review
 
 | Actor | How they are identified | What they can do |
 |---|---|---|
-| Organizer | Neon Auth account whose email is listed in `ADMIN_EMAILS` | Create events, author problems, start/extend/end, reinstate, review submissions, shortlist |
-| Participant | Any other Neon Auth account | Join with a code, solve, run, submit |
+| Organizer | Neon Auth account whose selected role in `user_roles` is `organizer` | Create events, configure an E2B API key, author problems, start/extend/end, reinstate, review submissions, shortlist |
+| Participant | Neon Auth account whose selected role in `user_roles` is `participant` (default) | Join with a code, solve, run, submit |
 
-An organizer cannot join any event. Only organizers can create events. There is exactly one organizer role; co-organizers are additional emails in the same variable.
+Users choose their role (`Participant` or `Organizer`) when signing up or signing in. An organizer cannot join any event while acting as an organizer, and a user cannot join an event they created even after switching roles. There is exactly one organizer role.
 
 ---
 
@@ -41,7 +41,7 @@ draft ──start──> live ──deadline──> ended
 | `live` | Yes | Solving | Nothing but the deadline |
 | `ended` | Yes | Locked | Nothing |
 
-- **Start** is a single organizer action with a confirmation naming the participant count. It sets `starts_at = now`, `deadline_at = now + duration_minutes`, and freezes every problem in one transaction. There is no scheduled start.
+- **Start** is a single organizer action with a confirmation naming the participant count. It requires the organizer to have an E2B API key configured, sets `starts_at = now`, `deadline_at = now + duration_minutes`, and freezes every problem in one transaction. There is no scheduled start.
 - **Extend** adds 10 minutes to `deadline_at`, repeatable, available while `live`. It is also available in `ended` **only if the event ended by deadline**, and it reopens exactly the participants whose lockout reason was `deadline`. Participants locked by `submitted` or `eliminated` stay locked.
 - **End now** sets `deadline_at = now` and locks everyone immediately.
 - A late joiner in `live` inherits the existing shared deadline. Nothing is prorated.
@@ -119,7 +119,7 @@ Explicitly out of scope, and stated as such rather than faked: devtools, screen 
 
 ## 7. Code execution
 
-**E2B** sandboxes, one template containing Python 3, `g++`, and a JDK.
+**E2B** sandboxes, one template containing Python 3, `g++`, and a JDK. Every organizer supplies their own E2B API key on their account (mandatory BYOK, with no platform `E2B_API_KEY` fallback). Starting an event and running code are refused unless the event's organizer has an E2B API key configured.
 
 **Pool, not per-request creation.** E2B allows one sandbox creation per second per account; a 60-person Run burst would queue for a minute if each request created its own. So:
 
@@ -154,6 +154,9 @@ Explicitly out of scope, and stated as such rather than faked: devtools, screen 
 Neon Postgres. Auth users live in the `neon_auth` schema and are referenced by id.
 
 ```
+user_roles(user_id, role, e2b_api_key, created_at, updated_at)
+  role ∈ {organizer, participant}
+
 events(id, title, code, status, duration_minutes,
        starts_at, deadline_at, ended_at, created_by, created_at)
 
@@ -238,7 +241,7 @@ Leaderboard, automated scoring, plagiarism or AI detection, mobile participant U
 
 ## 12. Build order
 
-1. Schema, Neon Auth wiring, `ADMIN_EMAILS`, event + problem authoring, test panel.
+1. Schema, Neon Auth wiring, self-serve `user_roles`, organizer BYOK E2B key, event + problem authoring, test panel.
 2. Lobby, join code, shared clock, lockout reconciliation, terminal screen.
 3. E2B template, sandbox pool, harness assembly, Run.
 4. Anti-cheat: editor locks, strike recording, heartbeat, elimination, reinstate.

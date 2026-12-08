@@ -1,9 +1,9 @@
 import { randomUUID } from "node:crypto";
 import { and, asc, eq, inArray, lt, sql } from "drizzle-orm";
+import { assertOrganizerRole } from "@/lib/auth/user-role";
 import { getDb, type Transaction } from "@/lib/db/client";
 import { events, problemFigures, problems } from "@/lib/db/schema";
 import { DomainError } from "@/lib/errors";
-import { isApprovedOrganizer } from "@/lib/organizers/whitelist";
 import { now as serverNow } from "@/lib/time";
 import {
   defaultFigureStorage,
@@ -75,13 +75,7 @@ async function assertOrganizer(
   actor: FigureActor,
   action: string,
 ): Promise<void> {
-  if (!(await isApprovedOrganizer(actor.email))) {
-    throw new DomainError(
-      "not_organizer",
-      `Only an organizer can ${action}.`,
-      403,
-    );
-  }
+  await assertOrganizerRole(actor.id, action);
 }
 
 async function lockDraftEvent(

@@ -1,6 +1,6 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/app/admin/events/[id]/review/actions", () => ({
   toggleShortlistAction: vi.fn(),
@@ -28,12 +28,11 @@ import {
   insertEvent,
   insertParticipant,
   insertProblem,
+  insertUserRole,
   testUser,
 } from "./helpers/factories";
 
 useCleanDatabase();
-
-const originalAdminEmails = process.env.ADMIN_EMAILS;
 
 const organizer = testUser({ email: "organizer@example.com" });
 const actor = { id: organizer.id, email: organizer.email };
@@ -47,12 +46,8 @@ const solver3 = testUser({ email: "carol@example.com", name: "Carol Solver" });
 const startsAt = new Date("2026-10-30T10:00:00.000Z");
 const deadlineAt = addMinutes(startsAt, 90);
 
-beforeEach(() => {
-  process.env.ADMIN_EMAILS = organizer.email;
-});
-
-afterEach(() => {
-  process.env.ADMIN_EMAILS = originalAdminEmails;
+beforeEach(async () => {
+  await insertUserRole(organizer.id, "organizer");
 });
 
 describe("Ticket 16: Review dashboard and shortlist", () => {
@@ -142,7 +137,7 @@ describe("Ticket 16: Review dashboard and shortlist", () => {
       ).rejects.toThrow(/organizer/i);
 
       const otherOrganizer = testUser({ email: "other@example.com" });
-      process.env.ADMIN_EMAILS = `${organizer.email},${otherOrganizer.email}`;
+      await insertUserRole(otherOrganizer.id, "organizer");
 
       await expect(
         getReviewDashboard({ id: otherOrganizer.id, email: otherOrganizer.email }, event.id),

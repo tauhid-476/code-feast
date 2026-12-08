@@ -9,11 +9,11 @@ One contest: a set of problems, a start moment, and a fixed duration. Everything
 _Avoid_: Contest, competition, room, session
 
 **Organizer**:
-The account that owns an event, authors its problems, starts its clock, and reviews its submissions. Exactly one per event.
+The account acting in the organizer role that owns an event, provides the E2B API key for its sandboxes, authors its problems, starts its clock, and reviews its submissions. Exactly one per event.
 _Avoid_: Admin, host, judge, evaluator
 
 **Participant**:
-A registered account that joins an event with its join code and submits exactly one submission to it.
+A registered account acting in the participant role that joins an event with its join code and submits exactly one submission to it.
 _Avoid_: User, contestant, player, student
 
 **Join Code**:

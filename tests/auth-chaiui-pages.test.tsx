@@ -16,11 +16,14 @@ import { Footer } from "@/components/footer";
 import { FOOTER_SECTIONS } from "@/components/page-shell";
 
 describe("ChaiUI Auth Pages rendering", () => {
-  it("renders SignInPage with expected fields and forgot-password link", () => {
+  it("renders SignInPage with role selector, expected fields, and forgot-password link", () => {
     const html = renderToStaticMarkup(<SignInPage providers={[]} />);
 
     expect(html).toContain("Welcome back");
     expect(html).toContain("Sign in to pick up where you left off.");
+    expect(html).toContain("Sign in as");
+    expect(html).toContain("Participant");
+    expect(html).toContain("Organizer");
     expect(html).toContain('type="email"');
     expect(html).toContain('type="password"');
     expect(html).toContain('href="/forgot-password"');
@@ -30,10 +33,13 @@ describe("ChaiUI Auth Pages rendering", () => {
     expect(html).toContain("CodeFeast. All rights reserved.");
   });
 
-  it("renders SignUpPage with expected fields and sign-in link", () => {
+  it("renders SignUpPage with role selector, expected fields, and sign-in link", () => {
     const html = renderToStaticMarkup(<SignUpPage providers={[]} />);
 
     expect(html).toContain("Create your account");
+    expect(html).toContain("Account role");
+    expect(html).toContain("Participant");
+    expect(html).toContain("Organizer");
     expect(html).toContain("Name");
     expect(html).toContain("Email");
     expect(html).toContain("Password");

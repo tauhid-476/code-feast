@@ -28,6 +28,7 @@ export function EventClockControls({
   deadlineAt,
   endedAt,
   deadlineReached,
+  hasE2bKey = true,
 }: {
   eventId: string;
   status: string;
@@ -36,6 +37,7 @@ export function EventClockControls({
   deadlineAt: string | null;
   endedAt?: string | null;
   deadlineReached?: boolean;
+  hasE2bKey?: boolean;
 }) {
   const [pending, startTransition] = useTransition();
   const [starting, setStarting] = useState(false);
@@ -96,9 +98,14 @@ export function EventClockControls({
           {status === "draft" ? (
             <div className="flex flex-wrap items-center justify-between gap-3">
               <p className="text-sm text-muted-foreground">
-                Nothing is visible to participants until you start.
+                {hasE2bKey
+                  ? "Nothing is visible to participants until you start."
+                  : "Add your E2B API key before starting this event."}
               </p>
-              <Button onClick={() => setStarting(true)} disabled={pending}>
+              <Button
+                onClick={() => setStarting(true)}
+                disabled={pending || !hasE2bKey}
+              >
                 <Play />
                 Start event
               </Button>

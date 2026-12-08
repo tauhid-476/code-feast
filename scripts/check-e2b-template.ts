@@ -103,7 +103,9 @@ async function main() {
   const template = e2bTemplateId();
   console.log(`Template: ${template ?? "(E2B default: no JDK)"}`);
 
-  const provider = createE2BSandboxProvider();
+  const provider = createE2BSandboxProvider({
+    apiKey: process.env.E2B_API_KEY,
+  });
   const handle = await provider.create();
   console.log(`Sandbox:  ${handle.id}`);
 

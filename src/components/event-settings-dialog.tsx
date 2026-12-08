@@ -4,7 +4,6 @@ import { useState, useTransition } from "react";
 import { Settings } from "lucide-react";
 import { toast } from "sonner";
 import { updateEventSettingsAction } from "@/app/admin/events/actions";
-import { E2BApiKeyGuide } from "@/components/e2b-api-key-guide";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogActions } from "@/components/ui/dialog";
@@ -15,12 +14,10 @@ export function EventSettingsDialog({
   eventId,
   currentTitle,
   currentDurationMinutes,
-  hasCustomE2bKey,
 }: {
   eventId: string;
   currentTitle: string;
   currentDurationMinutes: number;
-  hasCustomE2bKey: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [pending, startTransition] = useTransition();
@@ -52,8 +49,8 @@ export function EventSettingsDialog({
         open={open}
         onClose={() => setOpen(false)}
         busy={pending}
-        title="Event Settings"
-        description="Update event title, duration, or bring your own E2B API Key for sandboxes."
+        title="Event settings"
+        description="Update the event title or duration while it is still a draft."
         className="max-h-[85vh] overflow-y-auto sm:max-w-xl"
       >
         <form onSubmit={handleSubmit} className="mt-5">
@@ -67,7 +64,7 @@ export function EventSettingsDialog({
               />
             </Field>
 
-            <Field label="Duration (Minutes)">
+            <Field label="Duration (minutes)">
               <Input
                 name="durationMinutes"
                 type="number"
@@ -77,30 +74,6 @@ export function EventSettingsDialog({
                 required
               />
             </Field>
-
-            <div className="flex flex-col gap-3 rounded-lg border border-border/80 bg-muted/20 p-4">
-              <Field
-                label="E2B API Key (BYOK)"
-                hint={
-                  hasCustomE2bKey
-                    ? "This event has a custom E2B API key configured. Enter a new key to update, or leave blank to keep current."
-                    : "If left blank, code runs fall back to the platform environment variable E2B_API_KEY."
-                }
-              >
-                <Input
-                  name="e2bApiKey"
-                  type="password"
-                  placeholder={
-                    hasCustomE2bKey
-                      ? "•••••••• (Key saved. Enter new key to replace)"
-                      : "e2b_... (leaves blank to use platform key)"
-                  }
-                  autoComplete="off"
-                />
-              </Field>
-
-              <E2BApiKeyGuide />
-            </div>
 
             {error ? <Alert tone="danger">{error}</Alert> : null}
 
@@ -113,7 +86,7 @@ export function EventSettingsDialog({
                 Cancel
               </Button>
               <Button type="submit" disabled={pending}>
-                {pending ? "Saving…" : "Save settings"}
+                {pending ? "Saving..." : "Save settings"}
               </Button>
             </DialogActions>
           </div>

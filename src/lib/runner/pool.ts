@@ -1,11 +1,10 @@
 import { and, eq, isNull, ne, sql } from "drizzle-orm";
 import { getDb, getPool } from "@/lib/db/client";
-import { events, runnerPool } from "@/lib/db/schema";
+import { events, runnerPool, userRoles } from "@/lib/db/schema";
 import { DomainError } from "@/lib/errors";
 import { now } from "@/lib/time";
 import {
   createE2BSandboxProvider,
-  e2bSandboxProvider,
   type SandboxHandle,
   type SandboxProvider,
 } from "@/lib/runner/sandbox";
@@ -33,25 +32,37 @@ export type ReplenishOptions = {
 };
 
 /**
- * Resolves the sandbox provider for an event. If the event has a configured
- * BYOK `e2bApiKey`, creates a provider with that key. Otherwise falls back to
- * the platform default `e2bSandboxProvider` (which reads `E2B_API_KEY`).
+ * Resolves the sandbox provider for an event from the owning organizer's
+ * configured BYOK `e2bApiKey`. There is no platform `E2B_API_KEY` fallback.
  */
 export async function resolveProviderForEvent(
   eventId?: string,
 ): Promise<SandboxProvider> {
-  if (eventId) {
-    const [eventRow] = await getDb()
-      .select({ e2bApiKey: events.e2bApiKey })
-      .from(events)
-      .where(eq(events.id, eventId))
-      .limit(1);
-
-    if (eventRow?.e2bApiKey?.trim()) {
-      return createE2BSandboxProvider({ apiKey: eventRow.e2bApiKey.trim() });
-    }
+  if (!eventId) {
+    throw new DomainError(
+      "e2b_api_key_required",
+      "An event organizer E2B API key is required to run code.",
+      503,
+    );
   }
-  return e2bSandboxProvider;
+
+  const [row] = await getDb()
+    .select({ e2bApiKey: userRoles.e2bApiKey })
+    .from(events)
+    .innerJoin(userRoles, eq(events.createdBy, userRoles.userId))
+    .where(eq(events.id, eventId))
+    .limit(1);
+
+  const apiKey = row?.e2bApiKey?.trim();
+  if (!apiKey) {
+    throw new DomainError(
+      "e2b_api_key_required",
+      "The event organizer has not configured an E2B API key.",
+      503,
+    );
+  }
+
+  return createE2BSandboxProvider({ apiKey });
 }
 
 async function countActiveSandboxes(eventId?: string): Promise<number> {
@@ -156,15 +167,7 @@ export async function getReadyCount(eventId?: string): Promise<number> {
       .from(runnerPool)
       .where(and(...baseConditions, eq(runnerPool.eventId, eventId)));
 
-    if (eventRow && eventRow.count > 0) {
-      return eventRow.count;
-    }
-
-    const [globalRow] = await getDb()
-      .select({ count: sql<number>`count(*)::int` })
-      .from(runnerPool)
-      .where(and(...baseConditions, isNull(runnerPool.eventId)));
-    return globalRow?.count ?? 0;
+    return eventRow?.count ?? 0;
   }
 
   const [row] = await getDb()
@@ -228,7 +231,7 @@ async function claimReadyRow(eventId?: string): Promise<ClaimedRow | null> {
       )
       returning id, sandbox_id
     `);
-    if (scopedResult.rows[0]) return scopedResult.rows[0];
+    return scopedResult.rows[0] ?? null;
   }
 
   const result = await getDb().execute<ClaimedRow>(sql`

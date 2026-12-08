@@ -1,8 +1,8 @@
 import { and, eq } from "drizzle-orm";
+import { getUserRole } from "@/lib/auth/user-role";
 import { getDb } from "@/lib/db/client";
-import { participants } from "@/lib/db/schema";
+import { events, participants } from "@/lib/db/schema";
 import { DomainError } from "@/lib/errors";
-import { isApprovedOrganizer } from "@/lib/organizers/whitelist";
 import { findEndedEventByJoinCode, findEventByJoinCode } from "@/lib/events/queries";
 
 export type JoinEventStatus = "draft" | "live";
@@ -25,7 +25,7 @@ export type JoinInput = {
  * the code returns the row they already have, it never creates a second one.
  */
 export async function joinEventByCode(input: JoinInput): Promise<JoinResult> {
-  if (await isApprovedOrganizer(input.email)) {
+  if ((await getUserRole(input.userId)) === "organizer") {
     throw new DomainError(
       "organizer_cannot_join",
       "Organizers cannot join an event, including one they created. Sign in with a participant account to compete.",
@@ -55,6 +55,20 @@ export async function joinEventByCode(input: JoinInput): Promise<JoinResult> {
       "join_code_unknown",
       "That code does not match any open event. Double check the code.",
       404,
+    );
+  }
+
+  const [owner] = await getDb()
+    .select({ createdBy: events.createdBy })
+    .from(events)
+    .where(eq(events.id, event.id))
+    .limit(1);
+
+  if (owner?.createdBy === input.userId) {
+    throw new DomainError(
+      "organizer_cannot_join",
+      "You cannot join an event you created.",
+      403,
     );
   }
 

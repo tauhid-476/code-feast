@@ -1,9 +1,9 @@
 import { randomInt } from "node:crypto";
 import { and, eq } from "drizzle-orm";
+import { assertOrganizerRole } from "@/lib/auth/user-role";
 import { getDb } from "@/lib/db/client";
 import { events } from "@/lib/db/schema";
 import { DomainError } from "@/lib/errors";
-import { isApprovedOrganizer } from "@/lib/organizers/whitelist";
 import type { EventSummary } from "./queries";
 
 /** The acting account. Domain modules never read the session themselves. */
@@ -15,13 +15,11 @@ export type EventActor = {
 export type CreateEventInput = {
   title: string;
   durationMinutes: number;
-  e2bApiKey?: string | null;
 };
 
 export type UpdateEventSettingsInput = {
   title?: string;
   durationMinutes?: number;
-  e2bApiKey?: string | null;
 };
 
 /** Tests inject a deterministic generator to force a collision. */
@@ -32,6 +30,17 @@ export type JoinCodeOptions = {
 const JOIN_CODE_LENGTH = 6;
 const JOIN_CODE_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
 const JOIN_CODE_ATTEMPTS = 20;
+
+const eventColumns = {
+  id: events.id,
+  title: events.title,
+  status: events.status,
+  durationMinutes: events.durationMinutes,
+  code: events.code,
+  startsAt: events.startsAt,
+  deadlineAt: events.deadlineAt,
+  endedAt: events.endedAt,
+};
 
 export function generateJoinCode(): string {
   let code = "";
@@ -45,13 +54,7 @@ export async function assertOrganizer(
   actor: EventActor,
   action: string,
 ): Promise<void> {
-  if (!(await isApprovedOrganizer(actor.email))) {
-    throw new DomainError(
-      "not_organizer",
-      `Only an organizer can ${action}.`,
-      403,
-    );
-  }
+  await assertOrganizerRole(actor.id, action);
 }
 
 function validateTitle(title: string): string {
@@ -119,7 +122,6 @@ export async function createEvent(
   await assertOrganizer(actor, "create an event");
   const title = validateTitle(input.title);
   const durationMinutes = validateDuration(input.durationMinutes);
-  const e2bApiKey = input.e2bApiKey?.trim() || null;
   const generateCode = options.generateCode ?? generateJoinCode;
 
   return withFreshJoinCode(generateCode, async (code) => {
@@ -131,25 +133,14 @@ export async function createEvent(
         status: "draft",
         durationMinutes,
         createdBy: actor.id,
-        e2bApiKey,
       })
-      .returning({
-        id: events.id,
-        title: events.title,
-        status: events.status,
-        durationMinutes: events.durationMinutes,
-        code: events.code,
-        startsAt: events.startsAt,
-        deadlineAt: events.deadlineAt,
-        endedAt: events.endedAt,
-        e2bApiKey: events.e2bApiKey,
-      });
+      .returning(eventColumns);
     return row;
   });
 }
 
 /**
- * Updates event settings (title, duration, e2bApiKey) while in draft.
+ * Updates event settings (title, duration) while in draft.
  */
 export async function updateEventSettings(
   actor: EventActor,
@@ -159,7 +150,7 @@ export async function updateEventSettings(
   await assertOrganizer(actor, "edit event settings");
 
   const [current] = await getDb()
-    .select()
+    .select(eventColumns)
     .from(events)
     .where(and(eq(events.id, eventId), eq(events.createdBy, actor.id)))
     .limit(1);
@@ -181,8 +172,9 @@ export async function updateEventSettings(
   if (input.durationMinutes !== undefined) {
     updates.durationMinutes = validateDuration(input.durationMinutes);
   }
-  if (input.e2bApiKey !== undefined) {
-    updates.e2bApiKey = input.e2bApiKey?.trim() || null;
+
+  if (Object.keys(updates).length === 0) {
+    return current;
   }
 
   const [row] = await getDb()
@@ -195,24 +187,14 @@ export async function updateEventSettings(
         eq(events.status, "draft"),
       ),
     )
-    .returning({
-      id: events.id,
-      title: events.title,
-      status: events.status,
-      durationMinutes: events.durationMinutes,
-      code: events.code,
-      startsAt: events.startsAt,
-      deadlineAt: events.deadlineAt,
-      endedAt: events.endedAt,
-      e2bApiKey: events.e2bApiKey,
-    });
+    .returning(eventColumns);
 
   return row;
 }
 
 /**
  * Replaces the join code of a draft event. The old code stops resolving as soon
- * as the row is updated; live and ended events keep the code they were given.\
+ * as the row is updated; live and ended events keep the code they were given.
  */
 export async function regenerateJoinCode(
   actor: EventActor,
@@ -252,17 +234,7 @@ export async function regenerateJoinCode(
             eq(events.status, "draft"),
           ),
         )
-        .returning({
-          id: events.id,
-          title: events.title,
-          status: events.status,
-          durationMinutes: events.durationMinutes,
-          code: events.code,
-          startsAt: events.startsAt,
-          deadlineAt: events.deadlineAt,
-          endedAt: events.endedAt,
-          e2bApiKey: events.e2bApiKey,
-        });
+        .returning(eventColumns);
 
       if (!row) {
         throw new DomainError(

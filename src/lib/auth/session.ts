@@ -1,7 +1,7 @@
 import "server-only";
 
 import { auth } from "./server";
-import { isApprovedOrganizer } from "@/lib/organizers/whitelist";
+import { getUserRole } from "./user-role";
 import type { SessionUser, Viewer } from "./roles";
 
 export { landingFor } from "./roles";
@@ -24,7 +24,7 @@ export async function getSessionUser(): Promise<SessionUser | null> {
 export async function getViewer(): Promise<Viewer> {
   const user = await getSessionUser();
   if (!user) return { kind: "anonymous" };
-  return (await isApprovedOrganizer(user.email))
+  return (await getUserRole(user.id)) === "organizer"
     ? { kind: "organizer", user }
     : { kind: "participant", user };
 }

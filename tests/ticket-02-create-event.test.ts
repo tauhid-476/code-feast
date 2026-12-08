@@ -1,16 +1,19 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import {
   createEvent,
   regenerateJoinCode,
   type EventActor,
 } from "@/lib/events/manage";
 import { findEventByJoinCode, listOrganizerEvents } from "@/lib/events/queries";
-import { insertEvent, testUser, type TestUser } from "./helpers/factories";
+import {
+  insertEvent,
+  insertUserRole,
+  testUser,
+  type TestUser,
+} from "./helpers/factories";
 import { useCleanDatabase } from "./helpers/db";
 
 useCleanDatabase();
-
-const originalAdminEmails = process.env.ADMIN_EMAILS;
 
 const organizer = testUser({ email: "organizer@example.com" });
 const participant = testUser({ email: "solver@example.com" });
@@ -19,12 +22,8 @@ function actor(user: TestUser): EventActor {
   return { id: user.id, email: user.email };
 }
 
-beforeEach(() => {
-  process.env.ADMIN_EMAILS = organizer.email;
-});
-
-afterEach(() => {
-  process.env.ADMIN_EMAILS = originalAdminEmails;
+beforeEach(async () => {
+  await insertUserRole(organizer.id, "organizer");
 });
 
 describe("create event", () => {

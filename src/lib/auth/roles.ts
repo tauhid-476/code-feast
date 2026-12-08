@@ -1,3 +1,11 @@
+export const USER_ROLES = ["participant", "organizer"] as const;
+
+export type UserRole = (typeof USER_ROLES)[number];
+
+export function isUserRole(value: unknown): value is UserRole {
+  return value === "participant" || value === "organizer";
+}
+
 export type SessionUser = {
   id: string;
   email: string;

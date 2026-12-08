@@ -1,4 +1,5 @@
 import { and, eq } from "drizzle-orm";
+import { hasOrganizerE2bKey } from "@/lib/auth/user-role";
 import { getDb, type Transaction } from "@/lib/db/client";
 import { events } from "@/lib/db/schema";
 import { DomainError } from "@/lib/errors";
@@ -33,7 +34,6 @@ const eventColumns = {
   startsAt: events.startsAt,
   deadlineAt: events.deadlineAt,
   endedAt: events.endedAt,
-  e2bApiKey: events.e2bApiKey,
 };
 
 /**
@@ -159,6 +159,14 @@ export async function startEvent(
         "event_ended",
         "This event has already ended.",
         409,
+      );
+    }
+
+    if (!(await hasOrganizerE2bKey(actor.id))) {
+      throw new DomainError(
+        "e2b_api_key_required",
+        "Configure your E2B API key before starting an event.",
+        400,
       );
     }
 

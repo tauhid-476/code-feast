@@ -9,7 +9,7 @@ import {
   TimeoutError,
   type CommandHandle,
 } from "e2b";
-import { e2bApiKey, e2bTemplateId } from "@/lib/env";
+import { e2bTemplateId } from "@/lib/env";
 import { DomainError } from "@/lib/errors";
 
 /**
@@ -66,17 +66,17 @@ export class SandboxTimeoutError extends Error {
 }
 
 export type E2BSandboxProviderOptions = {
-  /** Explicit key wins over the environment; "" means "no key". */
+  /** Organizer-provided E2B API key. Platform fallback is intentionally absent. */
   apiKey?: string;
   template?: string;
 };
 
 function resolveApiKey(options: E2BSandboxProviderOptions): string {
-  const key = options.apiKey !== undefined ? options.apiKey : e2bApiKey();
+  const key = options.apiKey?.trim();
   if (!key) {
     throw new DomainError(
-      "runner_not_configured",
-      "The runner is not configured. Set E2B_API_KEY.",
+      "e2b_api_key_required",
+      "An E2B API key is required to run code.",
       503,
     );
   }
@@ -230,8 +230,8 @@ class E2BSandboxHandle implements SandboxHandle {
 }
 
 /**
- * The real provider. It reads `E2B_API_KEY` when a sandbox is created or
- * connected, never at import time, so the app builds and tests run without one.
+ * The real provider. It requires an explicit organizer E2B API key when a
+ * sandbox is created or connected, never reading a platform fallback key.
  */
 export function createE2BSandboxProvider(
   options: E2BSandboxProviderOptions = {},
@@ -259,6 +259,3 @@ export function createE2BSandboxProvider(
     },
   };
 }
-
-/** Shared instance for the app; tests pass their own provider instead. */
-export const e2bSandboxProvider: SandboxProvider = createE2BSandboxProvider();

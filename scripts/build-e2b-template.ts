@@ -1,7 +1,6 @@
 import "./load-env";
 import { resolve } from "node:path";
 import { Template, defaultBuildLogger } from "e2b";
-import { e2bApiKey } from "../src/lib/env";
 
 /**
  * Builds the Code Feast sandbox template from `e2b/Dockerfile` and prints its
@@ -22,7 +21,7 @@ const CPU_COUNT = 2;
 const MEMORY_MB = 2048;
 
 async function main() {
-  const apiKey = e2bApiKey();
+  const apiKey = process.env.E2B_API_KEY?.trim();
   if (!apiKey) {
     throw new Error(
       "E2B_API_KEY is not set. Add it to .env.local (see .env.example).",

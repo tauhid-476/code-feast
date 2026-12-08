@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import { createElement } from "react";
 import { runAgainstSamples, type RunResult } from "@/lib/runner/run";
@@ -15,6 +15,7 @@ import {
   insertProblem,
   insertStarter,
   insertTestCase,
+  insertUserRole,
   testUser,
 } from "./helpers/factories";
 import {
@@ -479,14 +480,9 @@ describe("organizer test panel", () => {
   const otherOrganizer = testUser({ email: "co-organizer@example.com" });
   const participant = testUser({ email: "solver@example.com" });
 
-  const originalAdminEmails = process.env.ADMIN_EMAILS;
-
-  beforeEach(() => {
-    process.env.ADMIN_EMAILS = `${organizer.email},${otherOrganizer.email}`;
-  });
-
-  afterEach(() => {
-    process.env.ADMIN_EMAILS = originalAdminEmails;
+  beforeEach(async () => {
+    await insertUserRole(organizer.id, "organizer", "e2b_test_key_1234");
+    await insertUserRole(otherOrganizer.id, "organizer", "e2b_test_key_5678");
   });
 
   it("runs an organizer's own problem and returns the participant shape", async () => {

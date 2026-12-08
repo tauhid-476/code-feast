@@ -51,7 +51,6 @@ export default async function AdminEventPage({
                 eventId={event.id}
                 currentTitle={event.title}
                 currentDurationMinutes={event.durationMinutes}
-                hasCustomE2bKey={Boolean(event.e2bApiKey)}
               />
             ) : null}
             <Button

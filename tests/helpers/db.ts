@@ -16,7 +16,7 @@ const TABLES = [
   "problems",
   "runner_pool",
   "events",
-  "approved_organizers",
+  "user_roles",
 ] as const;
 
 export async function resetDatabase(): Promise<void> {

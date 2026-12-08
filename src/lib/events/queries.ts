@@ -11,7 +11,17 @@ export type EventSummary = {
   startsAt: Date | null;
   deadlineAt: Date | null;
   endedAt: Date | null;
-  e2bApiKey?: string | null;
+};
+
+const eventSummaryColumns = {
+  id: events.id,
+  title: events.title,
+  status: events.status,
+  durationMinutes: events.durationMinutes,
+  code: events.code,
+  startsAt: events.startsAt,
+  deadlineAt: events.deadlineAt,
+  endedAt: events.endedAt,
 };
 
 /**
@@ -22,17 +32,7 @@ export async function listOrganizerEvents(
   organizerId: string,
 ): Promise<EventSummary[]> {
   return getDb()
-    .select({
-      id: events.id,
-      title: events.title,
-      status: events.status,
-      durationMinutes: events.durationMinutes,
-      code: events.code,
-      startsAt: events.startsAt,
-      deadlineAt: events.deadlineAt,
-      endedAt: events.endedAt,
-      e2bApiKey: events.e2bApiKey,
-    })
+    .select(eventSummaryColumns)
     .from(events)
     .where(eq(events.createdBy, organizerId))
     .orderBy(desc(events.createdAt));
@@ -44,17 +44,7 @@ export async function getOrganizerEvent(
   eventId: string,
 ): Promise<EventSummary | null> {
   const [row] = await getDb()
-    .select({
-      id: events.id,
-      title: events.title,
-      status: events.status,
-      durationMinutes: events.durationMinutes,
-      code: events.code,
-      startsAt: events.startsAt,
-      deadlineAt: events.deadlineAt,
-      endedAt: events.endedAt,
-      e2bApiKey: events.e2bApiKey,
-    })
+    .select(eventSummaryColumns)
     .from(events)
     .where(and(eq(events.id, eventId), eq(events.createdBy, organizerId)))
     .limit(1);
@@ -73,17 +63,7 @@ export async function findEventByJoinCode(
   if (!normalized) return null;
 
   const [row] = await getDb()
-    .select({
-      id: events.id,
-      title: events.title,
-      status: events.status,
-      durationMinutes: events.durationMinutes,
-      code: events.code,
-      startsAt: events.startsAt,
-      deadlineAt: events.deadlineAt,
-      endedAt: events.endedAt,
-      e2bApiKey: events.e2bApiKey,
-    })
+    .select(eventSummaryColumns)
     .from(events)
     .where(and(eq(events.code, normalized), ne(events.status, "ended")))
     .limit(1);
@@ -102,17 +82,7 @@ export async function findEndedEventByJoinCode(
   if (!normalized) return null;
 
   const [row] = await getDb()
-    .select({
-      id: events.id,
-      title: events.title,
-      status: events.status,
-      durationMinutes: events.durationMinutes,
-      code: events.code,
-      startsAt: events.startsAt,
-      deadlineAt: events.deadlineAt,
-      endedAt: events.endedAt,
-      e2bApiKey: events.e2bApiKey,
-    })
+    .select(eventSummaryColumns)
     .from(events)
     .where(and(eq(events.code, normalized), eq(events.status, "ended")))
     .orderBy(desc(events.createdAt))
