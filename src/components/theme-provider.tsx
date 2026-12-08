@@ -80,13 +80,3 @@ export function useTheme() {
   const ctx = use(ThemeContext)
   return ctx ?? fallbackContext
 }
-
-/**
- * Sets the class before first paint. Put it in <head> (Next.js: in the root
- * layout, with `suppressHydrationWarning` on <html>). In a Vite app, the same
- * script can go straight into index.html.
- */
-export function ThemeScript({ defaultTheme = 'dark', storageKey = STORAGE_KEY }: { defaultTheme?: Theme; storageKey?: string }) {
-  const code = `(function(){try{var t=localStorage.getItem(${JSON.stringify(storageKey)});if(t!=='light'&&t!=='dark')t=${JSON.stringify(defaultTheme)};document.documentElement.classList.toggle('dark',t==='dark');document.documentElement.style.colorScheme=t}catch(e){}})()`
-  return <script dangerouslySetInnerHTML={{ __html: code }} />
-}
