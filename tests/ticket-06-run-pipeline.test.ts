@@ -742,4 +742,22 @@ describe("Test this problem panel", () => {
     expect(html).toContain("Run samples");
     expect(html).not.toContain("HARNESS_SECRET_MARKER");
   });
+
+  it("prefills the starter code per language in the test editor", () => {
+    const html = renderToStaticMarkup(
+      createElement(TestProblemPanel, {
+        problemId: "prob-1",
+        starterCodes: {
+          python: "class Solution:\n    def hasDuplicate(self, nums):\n        pass",
+          java: "class Solution { }",
+          cpp: "class Solution {};",
+        },
+        run: async () => ({ error: "not reached" }),
+      }),
+    );
+
+    expect(html).toContain('id="test-solution-python"');
+    expect(html).toContain("def hasDuplicate(self, nums):");
+    expect(html).toContain("Loading editor...");
+  });
 });

@@ -167,6 +167,12 @@ export function ProblemSet({
                         eventId={eventId}
                         problemId={problem.id}
                         problemTitle={problem.title}
+                        starterCodes={Object.fromEntries(
+                          problem.starters.map((pair) => [
+                            pair.language,
+                            pair.starterCode,
+                          ]),
+                        )}
                       />
                       {editable ? (
                         <>
