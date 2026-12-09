@@ -49,6 +49,27 @@ describe("Problem Library", () => {
     );
   });
 
+  it("exposes all 18 NeetCode 150 sections and 150 problems with unique slugs and bundled figures", () => {
+    const sections = listLibrarySectionsSummary();
+    expect(sections).toHaveLength(18);
+
+    const allProblems = sections.flatMap((s) => s.problems);
+    expect(allProblems).toHaveLength(150);
+
+    const slugs = new Set(allProblems.map((p) => p.slug));
+    expect(slugs.size).toBe(150);
+
+    for (const summary of allProblems) {
+      expect(summary.languages).toEqual(["python", "java", "cpp"]);
+      expect(summary.sampleCases).toHaveLength(2);
+      expect(JSON.stringify(summary)).not.toContain("harnessCode");
+      expect(summary.statementMd).not.toMatch(/https?:\/\//);
+      for (const fig of summary.figures) {
+        expect(summary.statementMd).toContain(fig.route);
+      }
+    }
+  });
+
   it("imports multiple Library Problems in one transaction after existing problems", async () => {
     await makeOrganizer();
     const event = await insertEvent({ createdBy: organizer.id });

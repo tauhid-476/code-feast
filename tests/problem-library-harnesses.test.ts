@@ -319,19 +319,24 @@ describe("Arrays & Hashing library verification", () => {
   const sections = listLibrarySectionsSummary();
   const arraysSection = sections.find((s) => s.id === "arrays-and-hashing")!;
 
-  it("bundles every referenced diagram asset on disk", () => {
-    for (const summary of arraysSection.problems) {
-      const entry = getLibraryProblem(summary.slug)!;
-      for (const fig of entry.figures ?? []) {
-        const assetPath = path.resolve(
-          process.cwd(),
-          "src/lib/problem-library/assets",
-          entry.slug,
-          fig.fileName,
-        );
-        expect(existsSync(assetPath)).toBe(true);
+  it("bundles every referenced diagram asset across all 18 sections with valid starter/harness structure", () => {
+    for (const section of sections) {
+      for (const summary of section.problems) {
+        const entry = getLibraryProblem(summary.slug)!;
+        for (const fig of entry.figures ?? []) {
+          const assetPath = path.resolve(
+            process.cwd(),
+            "src/lib/problem-library/assets",
+            entry.slug,
+            fig.fileName,
+          );
+          expect(existsSync(assetPath)).toBe(true);
+        }
+        expect(entry.statementMd).not.toMatch(/https?:\/\//);
+        expect(entry.starters.java.harnessCode).not.toMatch(/^\s*import\s+/m);
+        expect(entry.starters.java.harnessCode).toContain("public class Main");
+        expect(entry.starters.cpp.harnessCode).toContain("int main()");
       }
-      expect(entry.statementMd).not.toMatch(/https?:\/\//);
     }
   });
 

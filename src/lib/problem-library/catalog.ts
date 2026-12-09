@@ -7,6 +7,23 @@ import { events, participants, problems } from "@/lib/db/schema";
 import type { FigureActor } from "@/lib/figures/types";
 import { LANGUAGES } from "@/lib/languages";
 import arraysAndHashingData from "./data/arrays-and-hashing.json";
+import twoPointersData from "./data/two-pointers.json";
+import slidingWindowData from "./data/sliding-window.json";
+import binarySearchData from "./data/binary-search.json";
+import linkedListData from "./data/linked-list.json";
+import stackData from "./data/stack.json";
+import treesData from "./data/trees.json";
+import triesData from "./data/tries.json";
+import backtrackingData from "./data/backtracking.json";
+import heapPriorityQueueData from "./data/heap-priority-queue.json";
+import graphsData from "./data/graphs.json";
+import advancedGraphsData from "./data/advanced-graphs.json";
+import oneDDynamicProgrammingData from "./data/1-d-dynamic-programming.json";
+import twoDDynamicProgrammingData from "./data/2-d-dynamic-programming.json";
+import greedyData from "./data/greedy.json";
+import intervalsData from "./data/intervals.json";
+import bitManipulationData from "./data/bit-manipulation.json";
+import mathGeometryData from "./data/math-geometry.json";
 import {
   libraryFigureRoute,
   type LibraryFigureSpec,
@@ -18,6 +35,23 @@ import {
 
 const SECTIONS: LibrarySectionData[] = [
   arraysAndHashingData as LibrarySectionData,
+  twoPointersData as LibrarySectionData,
+  slidingWindowData as LibrarySectionData,
+  binarySearchData as LibrarySectionData,
+  linkedListData as LibrarySectionData,
+  stackData as LibrarySectionData,
+  treesData as LibrarySectionData,
+  triesData as LibrarySectionData,
+  backtrackingData as LibrarySectionData,
+  heapPriorityQueueData as LibrarySectionData,
+  graphsData as LibrarySectionData,
+  advancedGraphsData as LibrarySectionData,
+  oneDDynamicProgrammingData as LibrarySectionData,
+  twoDDynamicProgrammingData as LibrarySectionData,
+  greedyData as LibrarySectionData,
+  intervalsData as LibrarySectionData,
+  bitManipulationData as LibrarySectionData,
+  mathGeometryData as LibrarySectionData,
 ];
 
 const ASSETS_ROOT = path.resolve(

@@ -128,7 +128,7 @@ export function ProblemLibraryDialog({
   function openDialog() {
     setError(null);
     setSelectedSlugs([]);
-    setPreviewSlug(allProblems[0]?.slug ?? null);
+    setPreviewSlug(filteredProblems[0]?.slug ?? allProblems[0]?.slug ?? null);
     setOpen(true);
   }
 
@@ -197,8 +197,9 @@ export function ProblemLibraryDialog({
 
   const currentSectionLabel =
     sectionFilter === "all"
-      ? "All sections"
-      : (sections.find((s) => s.id === sectionFilter)?.title ?? "All sections");
+      ? `All topics (${allProblems.length})`
+      : (sections.find((s) => s.id === sectionFilter)?.title ??
+        `All topics (${allProblems.length})`);
 
   return (
     <>
@@ -222,11 +223,11 @@ export function ProblemLibraryDialog({
       >
         {/* Toolbar */}
         <div className="mt-4 flex shrink-0 flex-wrap items-center gap-2 border-b border-border pb-3">
-          {sections.length > 1 ? (
+          {sections.length > 0 ? (
             <DropdownMenu>
               <DropdownMenuTrigger
                 type="button"
-                aria-label="Filter by section"
+                aria-label="Filter by topic"
                 className={cn(
                   inputClass,
                   "flex w-fit cursor-pointer items-center gap-2 whitespace-nowrap",
@@ -235,13 +236,16 @@ export function ProblemLibraryDialog({
                 <span>{currentSectionLabel}</span>
                 <ChevronDown className="size-3.5 text-muted-foreground" />
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="start" className="z-[110]">
+              <DropdownMenuContent
+                align="start"
+                className="z-[110] max-h-72 overflow-y-auto"
+              >
                 <DropdownMenuRadioGroup
                   value={sectionFilter}
                   onValueChange={setSectionFilter}
                 >
                   <DropdownMenuRadioItem value="all">
-                    All sections
+                    All topics ({allProblems.length})
                   </DropdownMenuRadioItem>
                   {sections.map((section) => (
                     <DropdownMenuRadioItem key={section.id} value={section.id}>
@@ -251,8 +255,6 @@ export function ProblemLibraryDialog({
                 </DropdownMenuRadioGroup>
               </DropdownMenuContent>
             </DropdownMenu>
-          ) : sections[0] ? (
-            <Chip>{sections[0].title}</Chip>
           ) : null}
 
           <DropdownMenu>
