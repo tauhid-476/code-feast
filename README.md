@@ -183,10 +183,7 @@ DATABASE_URL_UNPOOLED="postgresql://user:pass@ep-direct.neon.tech/neondb?sslmode
 NEON_AUTH_BASE_URL="https://...neonauth...neon.tech/neondb/auth"
 NEON_AUTH_COOKIE_SECRET="generate-with-openssl-rand-base64-32"
 
-# Organizers Allowlist
-ADMIN_EMAILS="organizer@example.com"
-
-# E2B Sandbox Runner
+# E2B Sandbox Runner (maintainer CLI scripts only; organizers provide their own key in the UI)
 E2B_API_KEY="e2b_..."
 E2B_TEMPLATE_ID=""  # Generated in step 4
 ```
@@ -238,9 +235,12 @@ npm run lint
 - [`docs/adr/`](docs/adr/) — Architecture Decision Records:
   - `0001`: E2B Sandbox Pool with atomic Postgres reservation
   - `0002`: Server-owned clock & lazy reconciliation
-  - `0003`: Human judging model
+  - `0003`: Human judging model *(superseded by `0008`)*
   - `0004`: Strike model & deduplication
   - `0005`: Statement figures storage
+  - `0006`: Self-serve roles & mandatory organizer BYOK
+  - `0007`: Problem Library & bundled figures
+  - `0008`: Auto-grading against hidden test cases & leaderboard
 - [`docs/deploy.md`](docs/deploy.md) — Production deployment runbook.
 
 ---

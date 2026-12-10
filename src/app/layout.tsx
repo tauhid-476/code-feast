@@ -6,8 +6,22 @@ import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/legacy-ui/tooltip";
 
 export const metadata: Metadata = {
+  metadataBase: new URL("https://code-feast-chi.vercel.app"),
   title: "Code Feast",
   description: "One live contest, one shared clock.",
+  openGraph: {
+    title: "Code Feast",
+    description:
+      "Run live DSA contests with pre-warmed E2B sandboxes, hidden test harnesses, and server-owned proctoring.",
+    type: "website",
+    siteName: "Code Feast",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Code Feast",
+    description:
+      "Run live DSA contests with pre-warmed E2B sandboxes, hidden test harnesses, and server-owned proctoring.",
+  },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
