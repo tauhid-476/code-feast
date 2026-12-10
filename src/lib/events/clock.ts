@@ -6,7 +6,7 @@ import { DomainError } from "@/lib/errors";
 import { now as serverNow, addMinutes } from "@/lib/time";
 import { lockAtDeadline, reopenDeadlineLockouts } from "@/lib/participants/lockout";
 import { assertOrganizer, type EventActor } from "./manage";
-import type { EventSummary } from "./queries";
+import { eventSummaryColumns, type EventSummary } from "./queries";
 
 /**
  * The shared clock from ADR 0002. Start, Extend, and End now are the only
@@ -25,16 +25,7 @@ export type ClockResult = {
 };
 
 /** The columns every clock write returns, so routes never re-read the row. */
-const eventColumns = {
-  id: events.id,
-  title: events.title,
-  status: events.status,
-  durationMinutes: events.durationMinutes,
-  code: events.code,
-  startsAt: events.startsAt,
-  deadlineAt: events.deadlineAt,
-  endedAt: events.endedAt,
-};
+const eventColumns = eventSummaryColumns;
 
 /**
  * Locks one event row for the acting organizer. Start takes this lock before

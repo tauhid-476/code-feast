@@ -9,6 +9,8 @@ import {
 } from "@/lib/db/schema";
 import { DomainError } from "@/lib/errors";
 import { assertOrganizer, type EventActor } from "@/lib/events/manage";
+import { enqueueGradingJobsForSubmission } from "@/lib/grading/queue";
+import { hashSubmissionCode } from "@/lib/runner/samples";
 import { now as serverNow } from "@/lib/time";
 
 /** The Participant vocabulary lives here so every read and write agrees. */
@@ -92,6 +94,7 @@ async function recordSubmission(
   executor: Executor,
   participantId: string,
   input: FinalizeLockoutInput,
+  eventId?: string,
 ): Promise<void> {
   const [submission] = await executor
     .insert(submissions)
@@ -119,6 +122,9 @@ async function recordSubmission(
       problemId: drafts.problemId,
       language: drafts.language,
       code: drafts.code,
+      lastSamplesPassed: drafts.lastSamplesPassed,
+      lastSamplesTotal: drafts.lastSamplesTotal,
+      lastRunCodeHash: drafts.lastRunCodeHash,
     })
     .from(drafts)
     .where(eq(drafts.participantId, participantId))
@@ -131,14 +137,51 @@ async function recordSubmission(
 
   if (latest.length === 0) return;
 
-  await executor.insert(submissionSnippets).values(
-    latest.map((snippet) => ({
-      submissionId: submission.id,
-      problemId: snippet.problemId,
-      language: snippet.language,
-      code: snippet.code,
-    })),
-  );
+  const insertedSnippets = await executor
+    .insert(submissionSnippets)
+    .values(
+      latest.map((snippet) => {
+        const hashMatches =
+          Boolean(snippet.lastRunCodeHash) &&
+          hashSubmissionCode(snippet.code) === snippet.lastRunCodeHash &&
+          snippet.lastSamplesPassed !== null &&
+          snippet.lastSamplesTotal !== null;
+
+        return {
+          submissionId: submission.id,
+          problemId: snippet.problemId,
+          language: snippet.language,
+          code: snippet.code,
+          samplesPassed: hashMatches ? snippet.lastSamplesPassed : null,
+          samplesTotal: hashMatches ? snippet.lastSamplesTotal : null,
+        };
+      }),
+    )
+    .returning({
+      id: submissionSnippets.id,
+      problemId: submissionSnippets.problemId,
+      code: submissionSnippets.code,
+    });
+
+  if (input.reason !== "eliminated") {
+    let resolvedEventId = eventId;
+    if (!resolvedEventId) {
+      const [participantRow] = await executor
+        .select({ eventId: participants.eventId })
+        .from(participants)
+        .where(eq(participants.id, participantId))
+        .limit(1);
+      resolvedEventId = participantRow?.eventId;
+    }
+
+    if (resolvedEventId) {
+      await enqueueGradingJobsForSubmission(executor, {
+        eventId: resolvedEventId,
+        submissionId: submission.id,
+        snippets: insertedSnippets,
+      });
+    }
+  }
 }
 
 /**
@@ -171,7 +214,7 @@ export async function finalizeLockout(
 
   if (!row) return null;
 
-  await recordSubmission(executor, participantId, input);
+  await recordSubmission(executor, participantId, input, row.eventId);
   return toParticipant(row);
 }
 
@@ -207,10 +250,15 @@ export async function lockAtDeadline(
     .returning(participantColumns);
 
   for (const row of rows) {
-    await recordSubmission(executor, row.id, {
-      reason: "deadline",
-      lockedAt: deadlineAt,
-    });
+    await recordSubmission(
+      executor,
+      row.id,
+      {
+        reason: "deadline",
+        lockedAt: deadlineAt,
+      },
+      row.eventId,
+    );
   }
 
   return rows.map(toParticipant);

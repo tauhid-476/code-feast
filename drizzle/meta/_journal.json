@@ -43,6 +43,20 @@
       "when": 1796737721891,
       "tag": "0005_previous_nightcrawler",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796837812246,
+      "tag": "0006_steep_sabretooth",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1796840588179,
+      "tag": "0007_adorable_diamondback",
+      "breakpoints": true
     }
   ]
 }

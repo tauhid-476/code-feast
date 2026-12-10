@@ -121,13 +121,14 @@ export async function insertStarter(
 
 export async function insertTestCase(
   problemId: string,
-  position: 1 | 2,
+  position: number,
   input = "1 2\n",
   expectedOutput = "3\n",
+  isHidden = false,
 ): Promise<typeof testCases.$inferSelect> {
   const [row] = await db
     .insert(testCases)
-    .values({ problemId, position, input, expectedOutput })
+    .values({ problemId, position, input, expectedOutput, isHidden })
     .returning();
   return row;
 }

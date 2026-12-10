@@ -2,7 +2,7 @@ import { and, desc, eq } from "drizzle-orm";
 import { getDb } from "@/lib/db/client";
 import { events, participants } from "@/lib/db/schema";
 import { now as serverNow } from "@/lib/time";
-import type { EventSummary } from "@/lib/events/queries";
+import { eventSummaryColumns, type EventSummary } from "@/lib/events/queries";
 import {
   finalizeLockout,
   participantColumns,
@@ -27,16 +27,7 @@ export type LoadOptions = {
   now?: Date;
 };
 
-const eventColumns = {
-  id: events.id,
-  title: events.title,
-  status: events.status,
-  durationMinutes: events.durationMinutes,
-  code: events.code,
-  startsAt: events.startsAt,
-  deadlineAt: events.deadlineAt,
-  endedAt: events.endedAt,
-};
+const eventColumns = eventSummaryColumns;
 
 /**
  * Lockout is reconciled, never scheduled: the first read at or past the

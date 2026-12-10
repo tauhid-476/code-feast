@@ -32,14 +32,17 @@ export type SampleCaseInput = {
   input?: string;
   expectedOutput: string;
   variables?: TestCaseVariable[] | null;
+  isHidden?: boolean;
 };
 
 export type ProblemInput = {
   title: string;
   /** Display-only label; nothing branches on it. */
   difficulty?: string | null;
+  points?: number | null;
   statementMd: string;
   sampleCases: SampleCaseInput[];
+  hiddenCases?: SampleCaseInput[];
 };
 
 /** SPEC §4.2: exactly two Sample Test Cases per problem. */
@@ -131,77 +134,122 @@ function validateDifficulty(
   return trimmed ? trimmed : null;
 }
 
+export const DEFAULT_PROBLEM_POINTS = 100;
+
+function validatePoints(points: number | null | undefined): number {
+  if (points === null || points === undefined) return DEFAULT_PROBLEM_POINTS;
+  if (
+    typeof points !== "number" ||
+    !Number.isFinite(points) ||
+    !Number.isInteger(points) ||
+    points < 0
+  ) {
+    throw new DomainError(
+      "points_invalid",
+      "Problem points must be a whole number of 0 or more.",
+    );
+  }
+  return points;
+}
+
 export type ValidatedSampleCase = {
   input: string;
   expectedOutput: string;
   variables: TestCaseVariable[] | null;
+  isHidden: boolean;
 };
+
+function validateSingleTestCase(
+  sampleCase: SampleCaseInput,
+  isHidden: boolean,
+): ValidatedSampleCase {
+  if (!sampleCase || typeof sampleCase.expectedOutput !== "string") {
+    throw new DomainError(
+      "sample_cases_malformed",
+      "Test cases must specify input and expected output.",
+    );
+  }
+
+  let variables: TestCaseVariable[] | null = null;
+  if (Array.isArray(sampleCase.variables) && sampleCase.variables.length > 0) {
+    for (const v of sampleCase.variables) {
+      if (!v || typeof v.name !== "string" || typeof v.value !== "string") {
+        throw new DomainError(
+          "sample_cases_malformed",
+          "Variable parameters must have a name and value.",
+        );
+      }
+    }
+    variables = sampleCase.variables.map((v) => ({
+      name: v.name.trim(),
+      value: v.value,
+    }));
+  }
+
+  let input = typeof sampleCase.input === "string" ? sampleCase.input : "";
+  if (!input && variables && variables.length > 0) {
+    input = variables.map((v) => v.value).join("\n");
+  }
+
+  if (typeof input !== "string" || (!input && !variables)) {
+    throw new DomainError(
+      "sample_cases_malformed",
+      "Test cases must specify input and expected output.",
+    );
+  }
+
+  return {
+    input,
+    expectedOutput: sampleCase.expectedOutput,
+    variables,
+    isHidden,
+  };
+}
 
 function validateSampleCases(
   sampleCases: SampleCaseInput[],
+  hiddenCases: SampleCaseInput[] = [],
 ): ValidatedSampleCase[] {
-  if (!Array.isArray(sampleCases) || sampleCases.length < SAMPLE_CASE_COUNT) {
+  if (!Array.isArray(sampleCases)) {
     throw new DomainError(
       "sample_cases_missing",
       "A problem needs exactly two sample test cases. Add the missing one.",
     );
   }
-  if (sampleCases.length > SAMPLE_CASE_COUNT) {
+  const extraHidden = Array.isArray(hiddenCases)
+    ? hiddenCases.map((c) => ({ ...c, isHidden: true }))
+    : [];
+  const allInputs = [...sampleCases, ...extraHidden];
+
+  const visibleInputs = allInputs.filter((c) => !c?.isHidden);
+  const hiddenInputs = allInputs.filter((c) => Boolean(c?.isHidden));
+
+  if (visibleInputs.length < SAMPLE_CASE_COUNT) {
+    throw new DomainError(
+      "sample_cases_missing",
+      "A problem needs exactly two sample test cases. Add the missing one.",
+    );
+  }
+  if (visibleInputs.length > SAMPLE_CASE_COUNT) {
     throw new DomainError(
       "sample_cases_too_many",
       "A problem holds exactly two sample test cases.",
     );
   }
-  return sampleCases.map((sampleCase) => {
-    if (!sampleCase || typeof sampleCase.expectedOutput !== "string") {
-      throw new DomainError(
-        "sample_cases_malformed",
-        "Sample test cases must specify input and expected output.",
-      );
-    }
 
-    let variables: TestCaseVariable[] | null = null;
-    if (Array.isArray(sampleCase.variables) && sampleCase.variables.length > 0) {
-      for (const v of sampleCase.variables) {
-        if (!v || typeof v.name !== "string" || typeof v.value !== "string") {
-          throw new DomainError(
-            "sample_cases_malformed",
-            "Variable parameters must have a name and value.",
-          );
-        }
-      }
-      variables = sampleCase.variables.map((v) => ({
-        name: v.name.trim(),
-        value: v.value,
-      }));
-    }
-
-    let input = typeof sampleCase.input === "string" ? sampleCase.input : "";
-    if (!input && variables && variables.length > 0) {
-      input = variables.map((v) => v.value).join("\n");
-    }
-
-    if (typeof input !== "string" || (!input && !variables)) {
-      throw new DomainError(
-        "sample_cases_malformed",
-        "Sample test cases must specify input and expected output.",
-      );
-    }
-
-    return {
-      input,
-      expectedOutput: sampleCase.expectedOutput,
-      variables,
-    };
-  });
+  return [
+    ...visibleInputs.map((c) => validateSingleTestCase(c, false)),
+    ...hiddenInputs.map((c) => validateSingleTestCase(c, true)),
+  ];
 }
 
 function validatedProblem(input: ProblemInput) {
   return {
     title: validateTitle(input?.title),
     difficulty: validateDifficulty(input?.difficulty),
+    points: validatePoints(input?.points),
     statementMd: validateStatement(input?.statementMd),
-    sampleCases: validateSampleCases(input?.sampleCases),
+    sampleCases: validateSampleCases(input?.sampleCases, input?.hiddenCases),
   };
 }
 
@@ -237,6 +285,7 @@ export async function createProblem(
         position: nextPosition,
         title: problem.title,
         difficulty: problem.difficulty,
+        points: problem.points,
         statementMd: problem.statementMd,
       })
       .returning({ id: problems.id });
@@ -248,6 +297,7 @@ export async function createProblem(
         input: sampleCase.input,
         expectedOutput: sampleCase.expectedOutput,
         variables: sampleCase.variables,
+        isHidden: sampleCase.isHidden,
       })),
     );
 
@@ -317,6 +367,7 @@ export async function updateProblem(
       .set({
         title: problem.title,
         difficulty: problem.difficulty,
+        points: problem.points,
         statementMd: problem.statementMd,
       })
       .where(eq(problems.id, problemId));
@@ -330,6 +381,7 @@ export async function updateProblem(
         input: sampleCase.input,
         expectedOutput: sampleCase.expectedOutput,
         variables: sampleCase.variables,
+        isHidden: sampleCase.isHidden,
       })),
     );
 

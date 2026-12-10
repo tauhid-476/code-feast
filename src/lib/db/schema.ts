@@ -31,6 +31,7 @@ export const events = pgTable(
     deadlineAt: timestamp("deadline_at", { withTimezone: true }),
     endedAt: timestamp("ended_at", { withTimezone: true }),
     createdBy: text("created_by").notNull(),
+    leaderboardPublic: boolean("leaderboard_public").notNull().default(false),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
@@ -57,12 +58,16 @@ export const problems = pgTable(
     position: integer("position").notNull(),
     title: text("title").notNull(),
     difficulty: text("difficulty"),
+    points: integer("points").notNull().default(100),
     statementMd: text("statement_md").notNull(),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
   },
-  (t) => [index("problems_event_position_idx").on(t.eventId, t.position)],
+  (t) => [
+    index("problems_event_position_idx").on(t.eventId, t.position),
+    check("problems_points_check", sql`${t.points} >= 0`),
+  ],
 );
 
 export const problemStarters = pgTable(
@@ -104,13 +109,14 @@ export const testCases = pgTable(
     input: text("input").notNull(),
     expectedOutput: text("expected_output").notNull(),
     variables: jsonb("variables").$type<TestCaseVariable[]>(),
+    isHidden: boolean("is_hidden").notNull().default(false),
   },
   (t) => [
     uniqueIndex("test_cases_problem_position_unique").on(
       t.problemId,
       t.position,
     ),
-    check("test_cases_position_check", sql`${t.position} in (1, 2)`),
+    check("test_cases_position_check", sql`${t.position} >= 1`),
   ],
 );
 
@@ -209,6 +215,9 @@ export const drafts = pgTable(
       .references(() => problems.id, { onDelete: "cascade" }),
     language: text("language").notNull(),
     code: text("code").notNull(),
+    lastSamplesPassed: integer("last_samples_passed"),
+    lastSamplesTotal: integer("last_samples_total"),
+    lastRunCodeHash: text("last_run_code_hash"),
     updatedAt: timestamp("updated_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
@@ -260,16 +269,79 @@ export const submissionSnippets = pgTable(
       .references(() => problems.id, { onDelete: "cascade" }),
     language: text("language").notNull(),
     code: text("code").notNull(),
+    verdict: text("verdict").notNull().default("pending"),
+    awardedPoints: integer("awarded_points").notNull().default(0),
+    reviewNotes: text("review_notes"),
+    reviewedAt: timestamp("reviewed_at", { withTimezone: true }),
+    samplesPassed: integer("samples_passed"),
+    samplesTotal: integer("samples_total"),
+    hiddenPassed: integer("hidden_passed"),
+    hiddenTotal: integer("hidden_total"),
+    gradedBy: text("graded_by"),
+    gradingError: text("grading_error"),
   },
   (t) => [
     uniqueIndex("submission_snippets_submission_problem_unique").on(
       t.submissionId,
       t.problemId,
     ),
+    index("submission_snippets_submission_verdict_idx").on(
+      t.submissionId,
+      t.verdict,
+    ),
     check(
       "submission_snippets_language_check",
       sql`${t.language} in ('python', 'java', 'cpp')`,
     ),
+    check(
+      "submission_snippets_verdict_check",
+      sql`${t.verdict} in ('pending', 'accepted', 'partial', 'rejected')`,
+    ),
+    check(
+      "submission_snippets_awarded_points_check",
+      sql`${t.awardedPoints} >= 0`,
+    ),
+    check(
+      "submission_snippets_graded_by_check",
+      sql`${t.gradedBy} is null or ${t.gradedBy} in ('auto', 'organizer')`,
+    ),
+  ],
+);
+
+export const gradingJobs = pgTable(
+  "grading_jobs",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    eventId: uuid("event_id")
+      .notNull()
+      .references(() => events.id, { onDelete: "cascade" }),
+    submissionId: uuid("submission_id")
+      .notNull()
+      .references(() => submissions.id, { onDelete: "cascade" }),
+    snippetId: uuid("snippet_id")
+      .notNull()
+      .references(() => submissionSnippets.id, { onDelete: "cascade" }),
+    status: text("status").notNull().default("queued"),
+    attempts: integer("attempts").notNull().default(0),
+    lockedAt: timestamp("locked_at", { withTimezone: true }),
+    lastError: text("last_error"),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    completedAt: timestamp("completed_at", { withTimezone: true }),
+  },
+  (t) => [
+    uniqueIndex("grading_jobs_snippet_unique").on(t.snippetId),
+    index("grading_jobs_event_status_created_idx").on(
+      t.eventId,
+      t.status,
+      t.createdAt,
+    ),
+    check(
+      "grading_jobs_status_check",
+      sql`${t.status} in ('queued', 'running', 'done', 'failed')`,
+    ),
+    check("grading_jobs_attempts_check", sql`${t.attempts} >= 0`),
   ],
 );
 
@@ -350,6 +422,7 @@ export const schema = {
   drafts,
   submissions,
   submissionSnippets,
+  gradingJobs,
   violations,
   runnerPool,
   userRoles,

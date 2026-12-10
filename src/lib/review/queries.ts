@@ -1,4 +1,9 @@
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, eq, inArray } from "drizzle-orm";
+import {
+  computeLeaderboard,
+  type ReviewStatus,
+  type SnippetVerdict,
+} from "@/lib/contest/leaderboard";
 import { getDb } from "@/lib/db/client";
 import {
   participants,
@@ -13,21 +18,38 @@ import { getOrganizerEvent, type EventSummary } from "@/lib/events/queries";
 import { listReadyFigureViews } from "@/lib/figures/queries";
 import type { FigureView } from "@/lib/figures/types";
 import {
+  getGradingProgress,
+  type GradingProgress,
+} from "@/lib/grading/queue";
+import {
   lockAtDeadline,
   participantColumns,
   toParticipant,
+  type LockoutReason,
   type Participant,
+  type ParticipantStatus,
 } from "@/lib/participants/lockout";
 import { elapsedSeconds, now as serverNow } from "@/lib/time";
 import type { ViolationKind } from "@/lib/violations/kinds";
 
 export type ReviewParticipant = Participant & {
   elapsedSeconds: number | null;
+  totalScore?: number;
+  maxScore?: number;
+  solvedCount?: number;
+  provisionalSamplesPassed?: number;
+  provisionalSamplesTotal?: number;
+  nonEmptySnippetsCount?: number;
+  reviewStatus?: ReviewStatus;
+  officialRank?: number | null;
+  finishTimeSec?: number | null;
 };
 
 export type ReviewDashboardView = {
   event: EventSummary;
   participants: ReviewParticipant[];
+  maxScore: number;
+  gradingProgress: GradingProgress;
 };
 
 export type ReviewViolation = {
@@ -38,13 +60,25 @@ export type ReviewViolation = {
 };
 
 export type ProblemSnippet = {
+  snippetId?: string | null;
   problemId: string;
   problemTitle: string;
   position: number;
+  maxPoints?: number;
   statementMd: string;
   figures: FigureView[];
   language: string | null;
   code: string | null;
+  verdict?: SnippetVerdict;
+  awardedPoints?: number;
+  reviewNotes?: string | null;
+  reviewedAt?: Date | null;
+  samplesPassed?: number | null;
+  samplesTotal?: number | null;
+  hiddenPassed?: number | null;
+  hiddenTotal?: number | null;
+  gradedBy?: "auto" | "organizer" | null;
+  gradingError?: string | null;
 };
 
 export type ParticipantSubmissionDetail = {
@@ -81,30 +115,134 @@ export async function getReviewDashboard(
 
   const at = options.now ?? serverNow();
 
-  const participantRows = await getDb().transaction(async (tx) => {
-    if (event.deadlineAt && at.getTime() >= event.deadlineAt.getTime()) {
-      await lockAtDeadline(tx, { eventId: event.id }, event.deadlineAt);
-    }
+  const { participantRows, problemRows, submissionRows, snippetRows } =
+    await getDb().transaction(async (tx) => {
+      if (event.deadlineAt && at.getTime() >= event.deadlineAt.getTime()) {
+        await lockAtDeadline(tx, { eventId: event.id }, event.deadlineAt);
+      }
 
-    return tx
-      .select(participantColumns)
-      .from(participants)
-      .where(eq(participants.eventId, event.id))
-      .orderBy(asc(participants.joinedAt));
+      const [pRows, prRows, subRows] = await Promise.all([
+        tx
+          .select(participantColumns)
+          .from(participants)
+          .where(eq(participants.eventId, event.id))
+          .orderBy(asc(participants.joinedAt)),
+        tx
+          .select({
+            id: problems.id,
+            position: problems.position,
+            title: problems.title,
+            difficulty: problems.difficulty,
+            points: problems.points,
+          })
+          .from(problems)
+          .where(eq(problems.eventId, event.id))
+          .orderBy(asc(problems.position), asc(problems.createdAt)),
+        tx
+          .select({
+            id: submissions.id,
+            participantId: submissions.participantId,
+            lockedAt: submissions.lockedAt,
+            reason: submissions.reason,
+          })
+          .from(submissions)
+          .innerJoin(
+            participants,
+            eq(submissions.participantId, participants.id),
+          )
+          .where(eq(participants.eventId, event.id)),
+      ]);
+
+      const subIds = subRows.map((s) => s.id);
+      const snRows =
+        subIds.length === 0
+          ? []
+          : await tx
+              .select({
+                id: submissionSnippets.id,
+                submissionId: submissionSnippets.submissionId,
+                problemId: submissionSnippets.problemId,
+                language: submissionSnippets.language,
+                code: submissionSnippets.code,
+                verdict: submissionSnippets.verdict,
+                awardedPoints: submissionSnippets.awardedPoints,
+                reviewNotes: submissionSnippets.reviewNotes,
+                reviewedAt: submissionSnippets.reviewedAt,
+                samplesPassed: submissionSnippets.samplesPassed,
+                samplesTotal: submissionSnippets.samplesTotal,
+                hiddenPassed: submissionSnippets.hiddenPassed,
+                hiddenTotal: submissionSnippets.hiddenTotal,
+                gradedBy: submissionSnippets.gradedBy,
+              })
+              .from(submissionSnippets)
+              .where(inArray(submissionSnippets.submissionId, subIds));
+
+      return {
+        participantRows: pRows,
+        problemRows: prRows,
+        submissionRows: subRows,
+        snippetRows: snRows,
+      };
+    });
+
+  const maxScore = problemRows.reduce((sum, pr) => sum + pr.points, 0);
+
+  const computed = computeLeaderboard({
+    event: { startsAt: event.startsAt },
+    problems: problemRows,
+    participants: participantRows.map((row) => ({
+      id: row.id,
+      displayName: row.displayName,
+      email: row.email,
+      status: row.status as ParticipantStatus,
+      lockoutReason: row.lockoutReason as LockoutReason | null,
+      joinedAt: row.joinedAt,
+      lockedAt: row.lockedAt,
+      strikes: row.strikes,
+      shortlisted: row.shortlisted,
+    })),
+    submissions: submissionRows.map((row) => ({
+      id: row.id,
+      participantId: row.participantId,
+      lockedAt: row.lockedAt,
+      reason: row.reason as LockoutReason,
+    })),
+    snippets: snippetRows.map((row) => ({
+      ...row,
+      verdict: row.verdict as SnippetVerdict,
+    })),
   });
+
+  const rankedByParticipantId = new Map(
+    computed.rows.map((row) => [row.participantId, row]),
+  );
 
   const reviewParticipants: ReviewParticipant[] = participantRows.map((row) => {
     const p = toParticipant(row);
     const elapsed = p.lockedAt ? elapsedSeconds(p.joinedAt, p.lockedAt) : null;
+    const ranked = rankedByParticipantId.get(p.id);
     return {
       ...p,
       elapsedSeconds: elapsed,
+      totalScore: ranked?.totalScore ?? 0,
+      maxScore,
+      solvedCount: ranked?.solvedCount ?? 0,
+      provisionalSamplesPassed: ranked?.provisionalSamplesPassed ?? 0,
+      provisionalSamplesTotal: ranked?.provisionalSamplesTotal ?? 0,
+      nonEmptySnippetsCount: ranked?.nonEmptySnippetsCount ?? 0,
+      reviewStatus: ranked?.reviewStatus ?? "pending",
+      officialRank: ranked?.rank ?? null,
+      finishTimeSec: ranked?.finishTimeSec ?? null,
     };
   });
+
+  const gradingProgress = await getGradingProgress(event.id);
 
   return {
     event,
     participants: reviewParticipants,
+    maxScore,
+    gradingProgress,
   };
 }
 
@@ -187,6 +325,7 @@ export async function getParticipantSubmission(
       id: problems.id,
       title: problems.title,
       position: problems.position,
+      points: problems.points,
       statementMd: problems.statementMd,
     })
     .from(problems)
@@ -218,13 +357,25 @@ export async function getParticipantSubmission(
       participant: reviewParticipant,
       submission: null,
       snippets: eventProblems.map((pr) => ({
+        snippetId: null,
         problemId: pr.id,
         problemTitle: pr.title,
         position: pr.position,
+        maxPoints: pr.points,
         statementMd: pr.statementMd,
         figures: figuresByProblem.get(pr.id) ?? [],
         language: null,
         code: null,
+        verdict: "pending",
+        awardedPoints: 0,
+        reviewNotes: null,
+        reviewedAt: null,
+        samplesPassed: null,
+        samplesTotal: null,
+        hiddenPassed: null,
+        hiddenTotal: null,
+        gradedBy: null,
+        gradingError: null,
       })),
       violations: reviewViolations,
     };
@@ -240,13 +391,25 @@ export async function getParticipantSubmission(
   const snippets: ProblemSnippet[] = eventProblems.map((pr) => {
     const s = snippetMap.get(pr.id);
     return {
+      snippetId: s?.id ?? null,
       problemId: pr.id,
       problemTitle: pr.title,
       position: pr.position,
+      maxPoints: pr.points,
       statementMd: pr.statementMd,
       figures: figuresByProblem.get(pr.id) ?? [],
       language: s?.language ?? null,
       code: s?.code ?? null,
+      verdict: (s?.verdict as SnippetVerdict | undefined) ?? "pending",
+      awardedPoints: s?.awardedPoints ?? 0,
+      reviewNotes: s?.reviewNotes ?? null,
+      reviewedAt: s?.reviewedAt ?? null,
+      samplesPassed: s?.samplesPassed ?? null,
+      samplesTotal: s?.samplesTotal ?? null,
+      hiddenPassed: s?.hiddenPassed ?? null,
+      hiddenTotal: s?.hiddenTotal ?? null,
+      gradedBy: (s?.gradedBy as "auto" | "organizer" | null | undefined) ?? null,
+      gradingError: s?.gradingError ?? null,
     };
   });
 

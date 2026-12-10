@@ -395,6 +395,9 @@ export function ProblemLibraryDialog({
                   <div className="flex flex-wrap items-center gap-1.5">
                     <Chip>{previewProblem.sectionTitle}</Chip>
                     <Chip>3 languages</Chip>
+                    {(previewProblem.hiddenCaseCount ?? 0) > 0 ? (
+                      <Chip>{previewProblem.hiddenCaseCount} hidden tests</Chip>
+                    ) : null}
                   </div>
                 </div>
 

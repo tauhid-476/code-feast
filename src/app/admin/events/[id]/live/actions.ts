@@ -5,6 +5,7 @@ import { after } from "next/server";
 import { requireOrganizer } from "@/lib/auth/guards";
 import { actionError } from "@/lib/errors";
 import { endEvent, extendDeadline, startEvent } from "@/lib/events/clock";
+import { drainGradingQueue } from "@/lib/grading/queue";
 import { reinstateParticipant } from "@/lib/participants/lockout";
 import { scheduleReplenish, teardownEventSandboxes } from "@/lib/runner/pool";
 
@@ -81,12 +82,18 @@ export async function endEventAction(
       { id: organizer.id, email: organizer.email },
       eventId,
     );
-    // Clean teardown: kill active sandboxes and mark dead so organizer is not billed.
+    // Drain queued auto-grading jobs first; only tear down warm sandboxes if
+    // the queue is completely empty so active grading is never blocked.
     after(async () => {
       try {
-        await teardownEventSandboxes(eventId);
+        const drainResult = await drainGradingQueue(eventId, {
+          maxDurationMs: 25_000,
+        });
+        if (drainResult.remaining === 0) {
+          await teardownEventSandboxes(eventId);
+        }
       } catch (error) {
-        console.error("[runner] teardownEventSandboxes failed", error);
+        console.error("[runner] post-end drain/teardown failed", error);
       }
     });
     revalidateEvent(eventId);

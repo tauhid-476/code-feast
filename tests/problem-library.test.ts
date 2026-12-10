@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { DomainError } from "@/lib/errors";
 import { updateProblem } from "@/lib/problems/manage";
-import { getProblem, listProblems } from "@/lib/problems/queries";
+import { getProblem, listProblems, listSampleCases } from "@/lib/problems/queries";
 import {
   canReadLibraryFigure,
   getLibraryProblem,
@@ -62,7 +62,9 @@ describe("Problem Library", () => {
     for (const summary of allProblems) {
       expect(summary.languages).toEqual(["python", "java", "cpp"]);
       expect(summary.sampleCases).toHaveLength(2);
+      expect(summary.hiddenCaseCount).toBeGreaterThanOrEqual(3);
       expect(JSON.stringify(summary)).not.toContain("harnessCode");
+      expect(JSON.stringify(summary)).not.toContain("hiddenCases");
       expect(summary.statementMd).not.toMatch(/https?:\/\//);
       for (const fig of summary.figures) {
         expect(summary.statementMd).toContain(fig.route);
@@ -91,8 +93,11 @@ describe("Problem Library", () => {
 
     const all = await listProblems(event.id);
     expect(all).toHaveLength(4);
-    for (const problem of imported) {
+    for (const problem of all.slice(1)) {
       expect(problem.sampleCases).toHaveLength(2);
+      expect(problem.hiddenCases?.length).toBeGreaterThanOrEqual(3);
+      const visibleOnly = await listSampleCases([problem.id]);
+      expect(visibleOnly.get(problem.id)).toHaveLength(2);
       expect(problem.starters.map((s) => s.language)).toEqual([
         "python",
         "java",

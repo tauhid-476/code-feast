@@ -68,14 +68,14 @@ export type RunOptions = {
 };
 
 /** Python/C++ get 3s per case; Java gets 6s because the JVM must start. */
-const SMALL_CASE_TIMEOUT_MS = 3_000;
-const JAVA_CASE_TIMEOUT_MS = 6_000;
+export const SMALL_CASE_TIMEOUT_MS = 3_000;
+export const JAVA_CASE_TIMEOUT_MS = 6_000;
 
 /** Compile is allowed 15s, the same default the transport uses. */
 export const COMPILE_TIMEOUT_MS = DEFAULT_COMMAND_TIMEOUT_MS;
 
-/** A command that only prepares the working directory. */
-const SETUP_TIMEOUT_MS = 5_000;
+/** A command that only prepares or cleans up the working directory. */
+export const SETUP_TIMEOUT_MS = 5_000;
 
 /**
  * stdout (and stderr) are cut at 64KB before they enter the response, so a
@@ -90,10 +90,10 @@ export const OUTPUT_LIMIT_BYTES = 64 * 1024;
  * sandbox. Java is different: `ulimit -v` breaks JVM startup, so the heap is
  * capped with `-Xmx512m` and the rest of the JVM is left alone.
  */
-const SMALL_MEMORY_KB = 256 * 1024;
-const JAVA_HEAP = "512m";
+export const SMALL_MEMORY_KB = 256 * 1024;
+export const JAVA_HEAP = "512m";
 
-type LanguageRunner = {
+export type LanguageRunner = {
   /** The file the organizer's code plus the Harness is written to. */
   fileName: string;
   /** Compiles once before the cases; absent when the language has no step. */
@@ -108,7 +108,7 @@ type LanguageRunner = {
  * so a Python syntax error arrives as a failing case with the traceback on
  * stderr rather than as a compile error; C++ and Java compile up front.
  */
-const LANGUAGE_RUNNERS: Record<Language, LanguageRunner> = {
+export const LANGUAGE_RUNNERS: Record<Language, LanguageRunner> = {
   python: {
     fileName: "main.py",
     runCommand: (dir) =>
@@ -160,7 +160,7 @@ function describeSandboxError(error: unknown): string {
   return "The sandbox failed while running this code.";
 }
 
-function compileFailureMessage(result: SandboxRunResult): string {
+export function compileFailureMessage(result: SandboxRunResult): string {
   const output = result.stderr.trim() ? result.stderr : result.stdout;
   const message = truncateOutput(output);
   if (message.trim()) return message;

@@ -1,6 +1,6 @@
 import { and, eq, isNull, lt, lte, or } from "drizzle-orm";
 import { getDb } from "@/lib/db/client";
-import { participants, problems } from "@/lib/db/schema";
+import { drafts, participants, problems } from "@/lib/db/schema";
 import { DomainError } from "@/lib/errors";
 import type { ParticipantContext } from "@/lib/participants/queries";
 import { requireActiveSession } from "@/lib/participants/session";
@@ -9,6 +9,10 @@ import {
   type RunOptions,
   type RunResult,
 } from "@/lib/runner/run";
+import {
+  hashSubmissionCode,
+  summarizeSampleRunResult,
+} from "@/lib/runner/samples";
 import { now as serverNow } from "@/lib/time";
 
 /**
@@ -177,7 +181,7 @@ export async function runFromContest(
   await claimRunSlot(context.participant.id, claimedAt);
 
   try {
-    return await runAgainstSamples(
+    const result = await runAgainstSamples(
       {
         problemId: problem.id,
         language: input.language,
@@ -185,6 +189,32 @@ export async function runFromContest(
       },
       { ...options, eventId: context.event.id },
     );
+
+    const summary = summarizeSampleRunResult(result);
+    if (summary) {
+      try {
+        await getDb()
+          .update(drafts)
+          .set({
+            lastSamplesPassed: summary.passed,
+            lastSamplesTotal: summary.total,
+            lastRunCodeHash: hashSubmissionCode(input.code),
+          })
+          .where(
+            and(
+              eq(drafts.participantId, context.participant.id),
+              eq(drafts.problemId, problem.id),
+              eq(drafts.language, input.language),
+            ),
+          );
+      } catch (error) {
+        // Best-effort: never fail the Run response if the draft row does not
+        // exist yet or the update fails.
+        console.error("[runner] could not update draft sample summary", error);
+      }
+    }
+
+    return result;
   } finally {
     try {
       await releaseRunSlot(

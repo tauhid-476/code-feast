@@ -4,7 +4,7 @@ import { assertOrganizerRole } from "@/lib/auth/user-role";
 import { getDb } from "@/lib/db/client";
 import { events } from "@/lib/db/schema";
 import { DomainError } from "@/lib/errors";
-import type { EventSummary } from "./queries";
+import { eventSummaryColumns, type EventSummary } from "./queries";
 
 /** The acting account. Domain modules never read the session themselves. */
 export type EventActor = {
@@ -31,16 +31,7 @@ const JOIN_CODE_LENGTH = 6;
 const JOIN_CODE_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
 const JOIN_CODE_ATTEMPTS = 20;
 
-const eventColumns = {
-  id: events.id,
-  title: events.title,
-  status: events.status,
-  durationMinutes: events.durationMinutes,
-  code: events.code,
-  startsAt: events.startsAt,
-  deadlineAt: events.deadlineAt,
-  endedAt: events.endedAt,
-};
+const eventColumns = eventSummaryColumns;
 
 export function generateJoinCode(): string {
   let code = "";

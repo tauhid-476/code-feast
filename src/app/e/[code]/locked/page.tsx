@@ -31,6 +31,9 @@ export default async function LockedPage({ params }: PageProps<"/e/[code]">) {
       reason={participant.lockoutReason}
       joinedAt={participant.joinedAt}
       lockedAt={participant.lockedAt}
+      leaderboardHref={
+        event.leaderboardPublic ? `/e/${event.code}/leaderboard` : null
+      }
       action={<SignOutButton />}
     />
   );

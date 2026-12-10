@@ -15,6 +15,7 @@ import {
   type RunOptions,
   type RunResult,
 } from "@/lib/runner/run";
+import { summarizeSampleRunResult } from "@/lib/runner/samples";
 import { now as serverNow } from "@/lib/time";
 
 export type RerunSubmissionInput = {
@@ -129,6 +130,7 @@ export async function rerunSubmission(
   // Fetch the snippet for this problem
   const [snippet] = await getDb()
     .select({
+      id: submissionSnippets.id,
       language: submissionSnippets.language,
       code: submissionSnippets.code,
     })
@@ -150,7 +152,7 @@ export async function rerunSubmission(
   }
 
   // Execute the code against the problem's sample cases using runAgainstSamples
-  return runAgainstSamples(
+  const result = await runAgainstSamples(
     {
       problemId: input.problemId,
       language: snippet.language,
@@ -158,4 +160,17 @@ export async function rerunSubmission(
     },
     { ...options, eventId: input.eventId },
   );
+
+  const summary = summarizeSampleRunResult(result);
+  if (summary) {
+    await getDb()
+      .update(submissionSnippets)
+      .set({
+        samplesPassed: summary.passed,
+        samplesTotal: summary.total,
+      })
+      .where(eq(submissionSnippets.id, snippet.id));
+  }
+
+  return result;
 }

@@ -107,6 +107,7 @@ function toSummary(entry: LibraryProblemEntry): LibraryProblemSummary {
       variables: sample.variables,
     })),
     languages: LANGUAGES.filter((lang) => Boolean(entry.starters[lang])),
+    hiddenCaseCount: entry.hiddenCases?.length ?? 0,
     figures: (entry.figures ?? []).map((fig) => ({
       route: libraryFigureRoute(entry.slug, fig.fileName),
       width: fig.width,

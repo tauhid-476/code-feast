@@ -104,6 +104,9 @@ export default async function AdminEventReviewPage({
         eventId={event.id}
         initialParticipants={participants}
         initialSelectedDetail={initialSelectedDetail}
+        initialLeaderboardPublic={event.leaderboardPublic}
+        maxScore={dashboard.maxScore}
+        initialGradingProgress={dashboard.gradingProgress}
       />
     </div>
   );

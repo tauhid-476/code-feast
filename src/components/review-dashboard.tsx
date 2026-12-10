@@ -1,25 +1,32 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useState, useTransition } from "react";
+import Link from "next/link";
 import {
   ArrowRight,
   Bookmark,
   BookmarkCheck,
   BookOpen,
+  Check,
   ChevronDown,
   Code2,
   Loader2,
   Play,
   Search,
   ShieldAlert,
+  Trophy,
   X,
+  XCircle,
 } from "lucide-react";
 import { toast } from "sonner";
 import {
   toggleShortlistAction,
   loadParticipantSubmissionAction,
   rerunSubmissionAction,
+  setSnippetVerdictAction,
+  toggleLeaderboardPublicAction,
 } from "@/app/admin/events/[id]/review/actions";
+import { GradingProgressBar } from "@/components/grading-progress-bar";
 import { ReviewCodeEditor } from "@/components/review-code-editor";
 import { RunResultView } from "@/components/run-result";
 import { Statement } from "@/components/statement";
@@ -33,8 +40,10 @@ import {
   CollapsibleTrigger,
 } from "@/components/ui/collapsible";
 import { Input } from "@/components/ui/input";
+import { Select } from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
 import { Spinner } from "@/components/ui/spinner";
+import { Switch } from "@/components/ui/switch";
 import {
   Table,
   TableBody,
@@ -44,8 +53,11 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import type { ReviewStatus, SnippetVerdict } from "@/lib/contest/leaderboard";
+import type { GradingProgress } from "@/lib/grading/queue";
 import type {
   ParticipantSubmissionDetail,
+  ProblemSnippet,
   ReviewParticipant,
 } from "@/lib/review/queries";
 import { figureDimensionsMap } from "@/lib/figures/types";
@@ -66,6 +78,95 @@ const REASON_LABELS: Record<string, string> = {
   deadline: "Deadline",
   eliminated: "Eliminated",
 };
+
+type SortByOption =
+  | "best_provisional"
+  | "official_rank"
+  | "unreviewed_first"
+  | "earliest_submitted";
+
+function compareNullableDateAsc(
+  a: Date | string | null | undefined,
+  b: Date | string | null | undefined,
+): number {
+  const ta = a ? new Date(a).getTime() : null;
+  const tb = b ? new Date(b).getTime() : null;
+  if (ta === null && tb === null) return 0;
+  if (ta === null) return 1;
+  if (tb === null) return -1;
+  return ta - tb;
+}
+
+function compareNullableNumberAsc(
+  a: number | null | undefined,
+  b: number | null | undefined,
+): number {
+  const na = a ?? null;
+  const nb = b ?? null;
+  if (na === null && nb === null) return 0;
+  if (na === null) return 1;
+  if (nb === null) return -1;
+  return na - nb;
+}
+
+function reviewPriority(p: ReviewParticipant): number {
+  if (p.status !== "locked_out") return 3;
+  const status = p.reviewStatus ?? "pending";
+  if (status === "pending") return 0;
+  if (status === "partial") return 1;
+  return 2;
+}
+
+function summarizeRunCases(result: RunResult): { passed: number; total: number } | null {
+  if (result.sandboxError && result.cases.length === 0) return null;
+  if (result.cases.length > 0) {
+    return {
+      passed: result.cases.filter((c) => c.pass).length,
+      total: result.cases.length,
+    };
+  }
+  if (result.compileError) return { passed: 0, total: 2 };
+  return null;
+}
+
+function VerdictChip({ verdict }: { verdict: SnippetVerdict }) {
+  if (verdict === "accepted") {
+    return <Chip tone="success">Accepted</Chip>;
+  }
+  if (verdict === "partial") {
+    return (
+      <Chip className="border-amber-600/30 text-amber-700 dark:border-amber-400/30 dark:text-amber-300">
+        Partial
+      </Chip>
+    );
+  }
+  if (verdict === "rejected") {
+    return <Chip tone="danger">Rejected</Chip>;
+  }
+  return (
+    <Chip className="border-sky-600/30 text-sky-700 dark:border-sky-400/30 dark:text-sky-300">
+      Pending
+    </Chip>
+  );
+}
+
+function ReviewStatusChip({ status }: { status: ReviewStatus }) {
+  if (status === "complete") {
+    return <Chip tone="success">Reviewed</Chip>;
+  }
+  if (status === "partial") {
+    return (
+      <Chip className="border-amber-600/30 text-amber-700 dark:border-amber-400/30 dark:text-amber-300">
+        Partial
+      </Chip>
+    );
+  }
+  return (
+    <Chip className="border-sky-600/30 text-sky-700 dark:border-sky-400/30 dark:text-sky-300">
+      Pending
+    </Chip>
+  );
+}
 
 function formatTimestamp(date: Date | string | null): string {
   if (!date) return "—";
@@ -97,17 +198,31 @@ export function ReviewDashboard({
   eventId,
   initialParticipants,
   initialSelectedDetail = null,
+  initialLeaderboardPublic = false,
+  maxScore = 0,
+  initialGradingProgress,
 }: {
   eventId: string;
   initialParticipants: ReviewParticipant[];
   initialSelectedDetail?: ParticipantSubmissionDetail | null;
+  initialLeaderboardPublic?: boolean;
+  maxScore?: number;
+  initialGradingProgress?: GradingProgress;
 }) {
   const [participants, setParticipants] =
     useState<ReviewParticipant[]>(initialParticipants);
+  useEffect(() => {
+    setParticipants(initialParticipants);
+  }, [initialParticipants]);
   const [selectedDetail, setSelectedDetail] =
     useState<ParticipantSubmissionDetail | null>(initialSelectedDetail);
+  const [leaderboardPublic, setLeaderboardPublic] = useState(
+    initialLeaderboardPublic,
+  );
+  const [isTogglingPublic, setIsTogglingPublic] = useState(false);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("all");
+  const [sortBy, setSortBy] = useState<SortByOption>("best_provisional");
   const [isLoadingSubmission, setIsLoadingSubmission] = useState(false);
   const [, startTransition] = useTransition();
 
@@ -140,10 +255,10 @@ export function ReviewDashboard({
     };
   }, [participants]);
 
-  // Filtered roster
+  // Filtered & sorted roster
   const filteredParticipants = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return participants.filter((p) => {
+    const filtered = participants.filter((p) => {
       const matchesSearch =
         !q ||
         p.displayName.toLowerCase().includes(q) ||
@@ -163,7 +278,127 @@ export function ReviewDashboard({
 
       return true;
     });
-  }, [participants, search, statusFilter]);
+
+    return [...filtered].sort((a, b) => {
+      if (sortBy === "earliest_submitted") {
+        const lockedCmp = compareNullableDateAsc(a.lockedAt, b.lockedAt);
+        if (lockedCmp !== 0) return lockedCmp;
+        return compareNullableDateAsc(a.joinedAt, b.joinedAt);
+      }
+
+      if (sortBy === "unreviewed_first") {
+        const prioCmp = reviewPriority(a) - reviewPriority(b);
+        if (prioCmp !== 0) return prioCmp;
+        const samplesCmp =
+          (b.provisionalSamplesPassed ?? 0) - (a.provisionalSamplesPassed ?? 0);
+        if (samplesCmp !== 0) return samplesCmp;
+        const lockedCmp = compareNullableDateAsc(a.lockedAt, b.lockedAt);
+        if (lockedCmp !== 0) return lockedCmp;
+        return compareNullableDateAsc(a.joinedAt, b.joinedAt);
+      }
+
+      // Both "best_provisional" and "official_rank" pin eliminated to the bottom
+      const aElim = a.lockoutReason === "eliminated";
+      const bElim = b.lockoutReason === "eliminated";
+      if (aElim !== bElim) return aElim ? 1 : -1;
+
+      const scoreCmp = (b.totalScore ?? 0) - (a.totalScore ?? 0);
+      if (scoreCmp !== 0) return scoreCmp;
+
+      if (sortBy === "official_rank") {
+        const finishCmp = compareNullableNumberAsc(
+          a.finishTimeSec,
+          b.finishTimeSec,
+        );
+        if (finishCmp !== 0) return finishCmp;
+        const solvedCmp = (b.solvedCount ?? 0) - (a.solvedCount ?? 0);
+        if (solvedCmp !== 0) return solvedCmp;
+      }
+
+      const samplesCmp =
+        (b.provisionalSamplesPassed ?? 0) - (a.provisionalSamplesPassed ?? 0);
+      if (samplesCmp !== 0) return samplesCmp;
+
+      const nonEmptyCmp =
+        (b.nonEmptySnippetsCount ?? 0) - (a.nonEmptySnippetsCount ?? 0);
+      if (nonEmptyCmp !== 0) return nonEmptyCmp;
+
+      const lockedCmp = compareNullableDateAsc(a.lockedAt, b.lockedAt);
+      if (lockedCmp !== 0) return lockedCmp;
+      return compareNullableDateAsc(a.joinedAt, b.joinedAt);
+    });
+  }, [participants, search, statusFilter, sortBy]);
+
+  async function handleToggleLeaderboardPublic(checked: boolean) {
+    if (isTogglingPublic) return;
+    const prev = leaderboardPublic;
+    setLeaderboardPublic(checked);
+    setIsTogglingPublic(true);
+    try {
+      const result = await toggleLeaderboardPublicAction(eventId, checked);
+      if ("error" in result) {
+        setLeaderboardPublic(prev);
+        toast.error(result.error);
+      } else {
+        setLeaderboardPublic(result.leaderboardPublic);
+        toast.success(
+          result.leaderboardPublic
+            ? "Leaderboard published to participants."
+            : "Leaderboard hidden from participants.",
+        );
+      }
+    } finally {
+      setIsTogglingPublic(false);
+    }
+  }
+
+  function syncParticipantFromSnippets(
+    participantId: string,
+    snippets: ProblemSnippet[],
+  ) {
+    const activeSnippets = snippets.filter((s) => Boolean(s.snippetId));
+    const totalScore = activeSnippets.reduce(
+      (sum, s) => sum + (s.awardedPoints ?? 0),
+      0,
+    );
+    const solvedCount = activeSnippets.filter(
+      (s) => s.verdict === "accepted",
+    ).length;
+    const provisionalSamplesPassed = activeSnippets.reduce(
+      (sum, s) => sum + (s.samplesPassed ?? 0),
+      0,
+    );
+    const provisionalSamplesTotal = activeSnippets.reduce(
+      (sum, s) => sum + (s.samplesTotal ?? 0),
+      0,
+    );
+    const reviewedCount = activeSnippets.filter(
+      (s) => s.verdict && s.verdict !== "pending",
+    ).length;
+    const reviewStatus: ReviewStatus =
+      activeSnippets.length === 0
+        ? "complete"
+        : reviewedCount === 0
+          ? "pending"
+          : reviewedCount === activeSnippets.length
+            ? "complete"
+            : "partial";
+
+    setParticipants((prev) =>
+      prev.map((p) =>
+        p.id === participantId
+          ? {
+              ...p,
+              totalScore,
+              solvedCount,
+              provisionalSamplesPassed,
+              provisionalSamplesTotal,
+              reviewStatus,
+            }
+          : p,
+      ),
+    );
+  }
 
   async function handleToggleShortlist(participantId: string, e?: React.MouseEvent) {
     e?.stopPropagation();
@@ -266,6 +501,45 @@ export function ReviewDashboard({
         </Card>
       </div>
 
+      {/* Leaderboard visibility bar */}
+      <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-border bg-card px-4 py-3">
+        <div className="flex items-center gap-3">
+          <Switch
+            id="publish-leaderboard-switch"
+            checked={leaderboardPublic}
+            disabled={isTogglingPublic}
+            onCheckedChange={handleToggleLeaderboardPublic}
+          />
+          <div>
+            <label
+              htmlFor="publish-leaderboard-switch"
+              className="text-sm font-medium text-foreground cursor-pointer"
+            >
+              Publish leaderboard
+            </label>
+            <p className="text-xs text-muted-foreground">
+              {leaderboardPublic
+                ? "Standings are visible to participants."
+                : "Standings are private to the organizer."}
+            </p>
+          </div>
+        </div>
+        <Button variant="outline" size="sm" asChild>
+          <Link href={`/admin/events/${eventId}/leaderboard`}>
+            <Trophy className="size-3.5" />
+            View leaderboard
+          </Link>
+        </Button>
+      </div>
+
+      {/* Auto-grading progress bar */}
+      {initialGradingProgress ? (
+        <GradingProgressBar
+          eventId={eventId}
+          initialProgress={initialGradingProgress}
+        />
+      ) : null}
+
       {/* Roster Controls */}
       <Card className="backdrop-blur-none sm:opacity-100">
         <CardBody className="gap-3 pb-4">
@@ -273,10 +547,21 @@ export function ReviewDashboard({
             <div>
               <CardTitle>Participant Roster</CardTitle>
               <CardText className="line-clamp-none">
-                Review submissions, inspect strike logs, and shortlist candidates.
+                Review submissions, grade solutions, inspect strike logs, and shortlist candidates.
               </CardText>
             </div>
             <div className="flex flex-wrap items-center gap-2">
+              <Select
+                aria-label="Sort roster by"
+                value={sortBy}
+                onChange={(e) => setSortBy(e.target.value as SortByOption)}
+                className="h-9 text-xs"
+              >
+                <option value="best_provisional">Best provisional first</option>
+                <option value="official_rank">Official rank</option>
+                <option value="unreviewed_first">Unreviewed first</option>
+                <option value="earliest_submitted">Earliest submitted</option>
+              </Select>
               <div className="relative w-64">
                 <Search className="absolute left-2.5 top-2.5 size-4 text-muted-foreground pointer-events-none" />
                 <Input
@@ -318,6 +603,9 @@ export function ReviewDashboard({
               <TableHead className="w-12 text-center">Shortlist</TableHead>
               <TableHead>Participant</TableHead>
               <TableHead>Status</TableHead>
+              <TableHead>Score</TableHead>
+              <TableHead>Samples</TableHead>
+              <TableHead>Review</TableHead>
               <TableHead>Joined</TableHead>
               <TableHead>Locked Out</TableHead>
               <TableHead>Lockout Reason</TableHead>
@@ -329,7 +617,7 @@ export function ReviewDashboard({
           <TableBody>
             {filteredParticipants.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={9} className="h-32 text-center text-muted-foreground">
+                <TableCell colSpan={12} className="h-32 text-center text-muted-foreground">
                   No participants match your filter.
                 </TableCell>
               </TableRow>
@@ -392,6 +680,30 @@ export function ReviewDashboard({
                         </Chip>
                       ) : (
                         <Chip>Joined</Chip>
+                      )}
+                    </TableCell>
+
+                    <TableCell className="mono tabular text-xs">
+                      <span className="font-semibold text-foreground">
+                        {p.totalScore ?? 0}
+                      </span>
+                      <span className="text-muted-foreground">
+                        {" "}
+                        / {p.maxScore ?? maxScore}
+                      </span>
+                    </TableCell>
+
+                    <TableCell className="mono tabular text-xs text-muted-foreground">
+                      {(p.provisionalSamplesTotal ?? 0) > 0
+                        ? `${p.provisionalSamplesPassed ?? 0}/${p.provisionalSamplesTotal}`
+                        : "—"}
+                    </TableCell>
+
+                    <TableCell>
+                      {p.status === "locked_out" ? (
+                        <ReviewStatusChip status={p.reviewStatus ?? "pending"} />
+                      ) : (
+                        <span className="text-muted-foreground text-xs">—</span>
                       )}
                     </TableCell>
 
@@ -471,6 +783,15 @@ export function ReviewDashboard({
             onToggleShortlist={() =>
               handleToggleShortlist(selectedDetail.participant.id)
             }
+            onSnippetsUpdated={(nextSnippets) => {
+              setSelectedDetail((prev) =>
+                prev ? { ...prev, snippets: nextSnippets } : null,
+              );
+              syncParticipantFromSnippets(
+                selectedDetail.participant.id,
+                nextSnippets,
+              );
+            }}
           />
         ) : null}
       </div>
@@ -489,17 +810,22 @@ export function ParticipantReviewPanel({
   eventId,
   onClose,
   onToggleShortlist,
+  onSnippetsUpdated,
 }: {
   detail: ParticipantSubmissionDetail;
   eventId: string;
   onClose: () => void;
   onToggleShortlist: () => void;
+  onSnippetsUpdated?: (snippets: ProblemSnippet[]) => void;
 }) {
   const { participant, snippets, violations } = detail;
   const isLocked = participant.status === "locked_out";
   const defaultTab = snippets[0]?.problemId ?? "";
 
   const [rerunStates, setRerunStates] = useState<Record<string, RerunState>>({});
+  const [partialInputs, setPartialInputs] = useState<Record<string, string>>({});
+  const [notesInputs, setNotesInputs] = useState<Record<string, string>>({});
+  const [gradingProblemId, setGradingProblemId] = useState<string | null>(null);
 
   async function handleRerun(problemId: string) {
     setRerunStates((prev) => ({
@@ -520,7 +846,70 @@ export function ParticipantReviewPanel({
         ...prev,
         [problemId]: { isRunning: false, result: res.result },
       }));
+      const summary = summarizeRunCases(res.result);
+      if (summary && onSnippetsUpdated) {
+        onSnippetsUpdated(
+          snippets.map((s) =>
+            s.problemId === problemId
+              ? {
+                  ...s,
+                  samplesPassed: summary.passed,
+                  samplesTotal: summary.total,
+                }
+              : s,
+          ),
+        );
+      }
       toast.success("Ran submitted code against sample test cases");
+    }
+  }
+
+  async function handleGrade(
+    snip: ProblemSnippet,
+    verdict: SnippetVerdict,
+    awardedPoints?: number,
+  ) {
+    if (!snip.snippetId || gradingProblemId) return;
+    setGradingProblemId(snip.problemId);
+    const notes =
+      notesInputs[snip.problemId] !== undefined
+        ? notesInputs[snip.problemId]
+        : (snip.reviewNotes ?? "");
+
+    try {
+      const res = await setSnippetVerdictAction({
+        eventId,
+        snippetId: snip.snippetId,
+        verdict,
+        awardedPoints,
+        reviewNotes: notes,
+      });
+      if ("error" in res) {
+        toast.error(res.error);
+        return;
+      }
+
+      if (onSnippetsUpdated) {
+        onSnippetsUpdated(
+          snippets.map((s) =>
+            s.problemId === snip.problemId
+              ? {
+                  ...s,
+                  verdict: res.snippet.verdict,
+                  awardedPoints: res.snippet.awardedPoints,
+                  reviewNotes: res.snippet.reviewNotes,
+                  reviewedAt: res.snippet.reviewedAt,
+                  gradedBy: res.snippet.gradedBy,
+                }
+              : s,
+          ),
+        );
+      }
+      toast.success(
+        `Marked Problem ${snip.position} as ${res.snippet.verdict} (${res.snippet.awardedPoints}/${res.snippet.maxPoints} pts)`,
+      );
+    } finally {
+      setGradingProblemId(null);
     }
   }
 
@@ -709,6 +1098,132 @@ export function ParticipantReviewPanel({
                           language={snip.language ?? "python"}
                           problemId={snip.problemId}
                         />
+
+                        {/* Organizer Verdict & Scoring Controls */}
+                        {snip.snippetId ? (
+                          <div className="flex flex-col gap-3 rounded-lg border border-border bg-card/60 p-4">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <span className="text-sm font-semibold tracking-tight text-foreground">
+                                  Verdict & scoring
+                                </span>
+                                <VerdictChip verdict={snip.verdict ?? "pending"} />
+                                {snip.gradedBy === "auto" ? (
+                                  <Chip>Auto</Chip>
+                                ) : snip.gradedBy === "organizer" ? (
+                                  <Chip tone="special">Manual</Chip>
+                                ) : null}
+                                <span className="mono tabular text-xs text-muted-foreground">
+                                  {snip.awardedPoints ?? 0} / {snip.maxPoints ?? 100} pts
+                                </span>
+                              </div>
+                              <div className="flex flex-wrap items-center gap-3 mono tabular text-xs text-muted-foreground">
+                                {snip.hiddenTotal != null ? (
+                                  <span>
+                                    Hidden: {snip.hiddenPassed ?? 0}/{snip.hiddenTotal}
+                                  </span>
+                                ) : null}
+                                {snip.samplesTotal != null && snip.samplesPassed != null ? (
+                                  <span>
+                                    Samples: {snip.samplesPassed}/{snip.samplesTotal}
+                                  </span>
+                                ) : null}
+                              </div>
+                            </div>
+
+                            {snip.gradingError ? (
+                              <Alert tone="warning" title="Auto-grading error">
+                                <pre className="mono whitespace-pre-wrap break-words text-xs">
+                                  {snip.gradingError}
+                                </pre>
+                              </Alert>
+                            ) : null}
+
+                            <div className="flex flex-wrap items-center gap-2">
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant={snip.verdict === "accepted" ? "soft" : "outline"}
+                                disabled={gradingProblemId === snip.problemId}
+                                onClick={() => handleGrade(snip, "accepted")}
+                                className="border-green-600/30 text-green-700 dark:border-green-400/30 dark:text-green-400"
+                              >
+                                <Check className="size-3.5" />
+                                Accept (+{snip.maxPoints ?? 100})
+                              </Button>
+
+                              <div className="flex items-center gap-1.5">
+                                <Input
+                                  type="number"
+                                  min={0}
+                                  max={snip.maxPoints ?? 100}
+                                  aria-label={`Partial points for problem ${snip.position}`}
+                                  placeholder={`0-${snip.maxPoints ?? 100}`}
+                                  value={
+                                    partialInputs[snip.problemId] ??
+                                    (snip.verdict === "partial"
+                                      ? String(snip.awardedPoints ?? 0)
+                                      : "")
+                                  }
+                                  onChange={(e) =>
+                                    setPartialInputs((prev) => ({
+                                      ...prev,
+                                      [snip.problemId]: e.target.value,
+                                    }))
+                                  }
+                                  className="h-8 w-20 text-xs mono tabular"
+                                />
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  variant={snip.verdict === "partial" ? "soft" : "outline"}
+                                  disabled={gradingProblemId === snip.problemId}
+                                  onClick={() => {
+                                    const raw = partialInputs[snip.problemId];
+                                    const pts =
+                                      raw !== undefined && raw.trim() !== ""
+                                        ? Number(raw)
+                                        : (snip.awardedPoints ?? 0);
+                                    void handleGrade(snip, "partial", pts);
+                                  }}
+                                  className="border-amber-600/30 text-amber-700 dark:border-amber-400/30 dark:text-amber-300"
+                                >
+                                  Partial
+                                </Button>
+                              </div>
+
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant={snip.verdict === "rejected" ? "soft" : "outline"}
+                                disabled={gradingProblemId === snip.problemId}
+                                onClick={() => handleGrade(snip, "rejected")}
+                                className="border-red-600/30 text-red-700 dark:border-red-400/30 dark:text-red-400"
+                              >
+                                <XCircle className="size-3.5" />
+                                Reject (0)
+                              </Button>
+                            </div>
+
+                            <Input
+                              type="text"
+                              aria-label={`Review notes for problem ${snip.position}`}
+                              placeholder="Optional review notes for this solution..."
+                              value={
+                                notesInputs[snip.problemId] ??
+                                snip.reviewNotes ??
+                                ""
+                              }
+                              onChange={(e) =>
+                                setNotesInputs((prev) => ({
+                                  ...prev,
+                                  [snip.problemId]: e.target.value,
+                                }))
+                              }
+                              className="h-8 text-xs"
+                            />
+                          </div>
+                        ) : null}
 
                         {/* Re-run section */}
                         <div className="flex flex-col gap-3 rounded-lg border border-border bg-card/60 p-4">

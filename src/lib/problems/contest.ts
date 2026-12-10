@@ -1,4 +1,4 @@
-import { asc, eq, inArray } from "drizzle-orm";
+import { and, asc, eq, inArray } from "drizzle-orm";
 import { getDb } from "@/lib/db/client";
 import { problemStarters, problems, testCases } from "@/lib/db/schema";
 import { listReadyFigureViews } from "@/lib/figures/queries";
@@ -72,7 +72,7 @@ export async function listContestProblems(
       variables: testCases.variables,
     })
     .from(testCases)
-    .where(inArray(testCases.problemId, problemIds))
+    .where(and(inArray(testCases.problemId, problemIds), eq(testCases.isHidden, false)))
     .orderBy(asc(testCases.problemId), asc(testCases.position));
 
   const starters = await getDb()

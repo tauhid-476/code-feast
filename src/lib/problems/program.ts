@@ -64,7 +64,7 @@ export async function assembleRunProgram(
       variables: testCases.variables,
     })
     .from(testCases)
-    .where(eq(testCases.problemId, problemId))
+    .where(and(eq(testCases.problemId, problemId), eq(testCases.isHidden, false)))
     .orderBy(asc(testCases.position));
 
   return {
@@ -79,7 +79,7 @@ export async function assembleRunProgram(
   };
 }
 
-function appendHarness(code: string, harnessCode: string): string {
+export function appendHarness(code: string, harnessCode: string): string {
   if (!code) return harnessCode;
   return code.endsWith("\n") ? `${code}${harnessCode}` : `${code}\n${harnessCode}`;
 }

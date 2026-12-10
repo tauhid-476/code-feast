@@ -7,7 +7,7 @@ import {
   type ClipboardEvent,
   type FormEvent,
 } from "react";
-import { ImagePlus, Plus, Trash2 } from "lucide-react";
+import { ImagePlus, Lock, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import {
   createProblemAction,
@@ -21,6 +21,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardText, CardTitle } from "@/components/ui/card";
 import { Field, Label } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import {
   figureDimensionsMap,
@@ -47,19 +48,30 @@ export function ProblemEditor({
 }) {
   const [title, setTitle] = useState(problem?.title ?? "");
   const [difficulty, setDifficulty] = useState(problem?.difficulty ?? "");
+  const [points, setPoints] = useState<string>(String(problem?.points ?? 100));
   const [statementMd, setStatementMd] = useState(problem?.statementMd ?? "");
   const [figures, setFigures] = useState<FigureView[]>(
     problem?.figures ?? [],
   );
   const [uploading, setUploading] = useState(false);
 
+  type EditableTestCase = {
+    values: string[];
+    expectedOutput: string;
+    isHidden: boolean;
+  };
+
+  const initialCombinedCases = [
+    ...(problem?.sampleCases ?? []),
+    ...(problem?.hiddenCases ?? []),
+  ];
+
   const [parameters, setParameters] = useState<string[]>(() => {
-    const existing = problem?.sampleCases ?? [];
-    if (existing[0]?.variables && existing[0].variables.length > 0) {
-      return existing[0].variables.map((v) => v.name);
+    if (initialCombinedCases[0]?.variables && initialCombinedCases[0].variables.length > 0) {
+      return initialCombinedCases[0].variables.map((v) => v.name);
     }
-    if (existing[0]?.input) {
-      const lines = existing[0].input.split("\n");
+    if (initialCombinedCases[0]?.input) {
+      const lines = initialCombinedCases[0].input.split("\n");
       if (lines.length > 1) {
         return lines.map((_, i) => (i === 0 ? "nums" : i === 1 ? "target" : `param${i + 1}`));
       }
@@ -68,24 +80,30 @@ export function ProblemEditor({
     return ["nums", "target"];
   });
 
-  const [caseValues, setCaseValues] = useState<string[][]>(() => {
-    const existing = problem?.sampleCases ?? [];
-    return [0, 1].map((caseIdx) => {
-      const sc = existing[caseIdx];
-      if (sc?.variables && sc.variables.length > 0) {
-        return sc.variables.map((v) => v.value);
-      }
-      if (sc?.input) {
-        const lines = sc.input.split("\n");
-        return lines;
-      }
-      return ["", ""];
-    });
-  });
+  const [testCasesState, setTestCasesState] = useState<EditableTestCase[]>(() => {
+    const baseCases =
+      initialCombinedCases.length >= 2
+        ? initialCombinedCases
+        : [
+            initialCombinedCases[0] ?? null,
+            initialCombinedCases[1] ?? null,
+          ];
 
-  const [expectedOutputs, setExpectedOutputs] = useState<string[]>(() => {
-    const existing = problem?.sampleCases ?? [];
-    return [existing[0]?.expectedOutput ?? "", existing[1]?.expectedOutput ?? ""];
+    return baseCases.map((sc, idx) => {
+      let values: string[];
+      if (sc?.variables && sc.variables.length > 0) {
+        values = sc.variables.map((v) => v.value);
+      } else if (sc?.input) {
+        values = sc.input.split("\n");
+      } else {
+        values = ["", ""];
+      }
+      return {
+        values,
+        expectedOutput: sc?.expectedOutput ?? "",
+        isHidden: idx < 2 ? false : Boolean(sc?.isHidden ?? true),
+      };
+    });
   });
 
   const [error, setError] = useState<string | null>(null);
@@ -96,42 +114,71 @@ export function ProblemEditor({
 
   function addParameter() {
     setParameters((prev) => [...prev, `param${prev.length + 1}`]);
-    setCaseValues((prev) => [
-      [...(prev[0] ?? []), ""],
-      [...(prev[1] ?? []), ""],
-    ]);
+    setTestCasesState((prev) =>
+      prev.map((tc) => ({ ...tc, values: [...tc.values, ""] })),
+    );
   }
 
   function removeParameter(pIdx: number) {
     if (parameters.length <= 1) return;
     setParameters((prev) => prev.filter((_, i) => i !== pIdx));
-    setCaseValues((prev) => [
-      (prev[0] ?? []).filter((_, i) => i !== pIdx),
-      (prev[1] ?? []).filter((_, i) => i !== pIdx),
-    ]);
+    setTestCasesState((prev) =>
+      prev.map((tc) => ({
+        ...tc,
+        values: tc.values.filter((_, i) => i !== pIdx),
+      })),
+    );
   }
 
   function updateParameterName(pIdx: number, name: string) {
     setParameters((prev) => prev.map((curr, i) => (i === pIdx ? name : curr)));
   }
 
-  function updateCaseValue(sampleIndex: number, pIdx: number, value: string) {
-    setCaseValues((prev) => {
-      const next = [[...(prev[0] ?? [])], [...(prev[1] ?? [])]];
-      while (next[sampleIndex].length <= pIdx) {
-        next[sampleIndex].push("");
-      }
-      next[sampleIndex][pIdx] = value;
-      return next;
-    });
+  function updateCaseValue(caseIndex: number, pIdx: number, value: string) {
+    setTestCasesState((prev) =>
+      prev.map((tc, idx) => {
+        if (idx !== caseIndex) return tc;
+        const nextValues = [...tc.values];
+        while (nextValues.length <= pIdx) {
+          nextValues.push("");
+        }
+        nextValues[pIdx] = value;
+        return { ...tc, values: nextValues };
+      }),
+    );
   }
 
-  function updateExpectedOutput(sampleIndex: number, value: string) {
-    setExpectedOutputs((prev) => {
-      const next = [...prev];
-      next[sampleIndex] = value;
-      return next;
-    });
+  function updateExpectedOutput(caseIndex: number, value: string) {
+    setTestCasesState((prev) =>
+      prev.map((tc, idx) =>
+        idx === caseIndex ? { ...tc, expectedOutput: value } : tc,
+      ),
+    );
+  }
+
+  function toggleCaseHidden(caseIndex: number, isHidden: boolean) {
+    if (caseIndex < 2) return;
+    setTestCasesState((prev) =>
+      prev.map((tc, idx) =>
+        idx === caseIndex ? { ...tc, isHidden } : tc,
+      ),
+    );
+  }
+
+  function addTestCase() {
+    setTestCasesState((prev) => [
+      ...prev,
+      {
+        values: parameters.map(() => ""),
+        expectedOutput: "",
+        isHidden: true,
+      },
+    ]);
+  }
+
+  function removeTestCase(caseIndex: number) {
+    if (caseIndex < 2) return;
+    setTestCasesState((prev) => prev.filter((_, idx) => idx !== caseIndex));
   }
 
   const figureMap = figureDimensionsMap(figures);
@@ -207,22 +254,25 @@ export function ProblemEditor({
     formEvent.preventDefault();
     setError(null);
 
-    const sampleCasesPayload = [0, 1].map((sampleIndex) => {
+    const sampleCasesPayload = testCasesState.map((tc) => {
       const vars = parameters.map((param, pIdx) => ({
         name: param.trim() || `param${pIdx + 1}`,
-        value: caseValues[sampleIndex]?.[pIdx] ?? "",
+        value: tc.values[pIdx] ?? "",
       }));
       const rawInput = vars.map((v) => v.value).join("\n");
       return {
         input: rawInput,
-        expectedOutput: expectedOutputs[sampleIndex] ?? "",
+        expectedOutput: tc.expectedOutput,
         variables: vars,
+        isHidden: tc.isHidden,
       };
     });
 
+    const parsedPoints = Number(points);
     const input = {
       title,
       difficulty,
+      points: Number.isFinite(parsedPoints) ? Math.trunc(parsedPoints) : 100,
       statementMd,
       sampleCases: sampleCasesPayload,
     };
@@ -250,7 +300,7 @@ export function ProblemEditor({
         </CardText>
         <form onSubmit={submit}>
           <div className="flex flex-col gap-5">
-            <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_10rem]">
+            <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_10rem_8rem]">
               <Field label="Title">
                 <Input
                   value={title}
@@ -269,6 +319,18 @@ export function ProblemEditor({
                   placeholder="Easy"
                   autoComplete="off"
                   maxLength={24}
+                />
+              </Field>
+
+              <Field label="Points">
+                <Input
+                  type="number"
+                  min={0}
+                  step={10}
+                  value={points}
+                  onChange={(event) => setPoints(event.target.value)}
+                  placeholder="100"
+                  required
                 />
               </Field>
             </div>
@@ -406,52 +468,121 @@ export function ProblemEditor({
               </div>
             </section>
 
-            {/* Sample test cases */}
+            {/* Test cases */}
             <section className="flex flex-col gap-3">
-              <div>
-                <h3 className="label">Sample test cases</h3>
-                <p className="mt-1 text-sm text-muted-foreground">
-                  Exactly two. Both run on every participant Run, in this order.
-                </p>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 className="label">Test cases</h3>
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    First two are visible samples on every participant Run. Add extra hidden test cases for automatic grading on submit.
+                  </p>
+                </div>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={addTestCase}
+                  className="gap-1 text-xs"
+                >
+                  <Plus className="size-3" />
+                  <span>Add test case</span>
+                </Button>
               </div>
 
               <div className="grid gap-3 lg:grid-cols-2">
-                {[0, 1].map((sampleIndex) => (
-                  <div
-                    key={sampleIndex}
-                    className="rounded-lg border border-border bg-background/40 p-4"
-                  >
-                    <p className="label">Sample {sampleIndex + 1}</p>
-                    <div className="mt-3 flex flex-col gap-3">
-                      {parameters.map((param, pIdx) => {
-                        const paramName = param.trim() || `param${pIdx + 1}`;
-                        return (
-                          <Field key={pIdx} label={`${paramName} =`}>
-                            <Textarea
-                              value={caseValues[sampleIndex]?.[pIdx] ?? ""}
-                              onChange={(event) =>
-                                updateCaseValue(sampleIndex, pIdx, event.target.value)
-                              }
-                              placeholder={pIdx === 0 ? "2 7 11 15" : "9"}
-                              className="mono min-h-16 text-[0.8rem]"
-                            />
-                          </Field>
-                        );
-                      })}
+                {testCasesState.map((tc, caseIndex) => {
+                  const isSampleSlot = caseIndex < 2;
+                  const hiddenIndex = caseIndex - 1;
+                  const titleLabel = isSampleSlot
+                    ? `Sample ${caseIndex + 1}`
+                    : tc.isHidden
+                      ? `Hidden test ${hiddenIndex}`
+                      : `Test case ${caseIndex + 1}`;
+                  const switchId = `test-case-hidden-${caseIndex}`;
 
-                      <Field label="Expected output">
-                        <Textarea
-                          value={expectedOutputs[sampleIndex] ?? ""}
-                          onChange={(event) =>
-                            updateExpectedOutput(sampleIndex, event.target.value)
-                          }
-                          placeholder="0 1"
-                          className="mono min-h-16 text-[0.8rem]"
-                        />
-                      </Field>
+                  return (
+                    <div
+                      key={caseIndex}
+                      className="rounded-lg border border-border bg-background/40 p-4"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex items-center gap-2">
+                          {tc.isHidden ? (
+                            <Lock className="size-3.5 text-muted-foreground" />
+                          ) : null}
+                          <p className="label">{titleLabel}</p>
+                        </div>
+
+                        <div className="flex items-center gap-3">
+                          <div className="flex items-center gap-2">
+                            <Switch
+                              id={switchId}
+                              checked={tc.isHidden}
+                              disabled={isSampleSlot}
+                              onCheckedChange={(checked) =>
+                                toggleCaseHidden(caseIndex, checked)
+                              }
+                            />
+                            <label
+                              htmlFor={switchId}
+                              className="text-xs text-muted-foreground cursor-pointer select-none"
+                            >
+                              Hidden (Auto-Grade)
+                            </label>
+                          </div>
+
+                          {!isSampleSlot ? (
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon"
+                              aria-label={`Remove test case ${caseIndex + 1}`}
+                              onClick={() => removeTestCase(caseIndex)}
+                              className="size-7 text-muted-foreground hover:text-red-600 dark:hover:text-red-400"
+                            >
+                              <Trash2 className="size-3.5" />
+                            </Button>
+                          ) : null}
+                        </div>
+                      </div>
+
+                      {tc.isHidden ? (
+                        <p className="mt-1.5 text-xs text-muted-foreground">
+                          Used for automatic grading on submit. Never shown to participants.
+                        </p>
+                      ) : null}
+
+                      <div className="mt-3 flex flex-col gap-3">
+                        {parameters.map((param, pIdx) => {
+                          const paramName = param.trim() || `param${pIdx + 1}`;
+                          return (
+                            <Field key={pIdx} label={`${paramName} =`}>
+                              <Textarea
+                                value={tc.values[pIdx] ?? ""}
+                                onChange={(event) =>
+                                  updateCaseValue(caseIndex, pIdx, event.target.value)
+                                }
+                                placeholder={pIdx === 0 ? "2 7 11 15" : "9"}
+                                className="mono min-h-16 text-[0.8rem]"
+                              />
+                            </Field>
+                          );
+                        })}
+
+                        <Field label="Expected output">
+                          <Textarea
+                            value={tc.expectedOutput}
+                            onChange={(event) =>
+                              updateExpectedOutput(caseIndex, event.target.value)
+                            }
+                            placeholder="0 1"
+                            className="mono min-h-16 text-[0.8rem]"
+                          />
+                        </Field>
+                      </div>
                     </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             </section>
 

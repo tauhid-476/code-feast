@@ -4,7 +4,7 @@
 
 **Blocked by:** 11: Submit and the locked screen; 13: Counted strikes, heartbeat, and elimination
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] The roster lists every Participant in the Event with display name, email, status, joined time, locked-out time, lockout reason, elapsed time, and strike count.
 - [x] Submitted, deadline-locked, and eliminated Participants all appear, distinguished by reason.

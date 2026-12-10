@@ -43,7 +43,49 @@
           "starterCode": "#include <algorithm>\n#include <cctype>\n#include <climits>\n#include <cstring>\n#include <deque>\n#include <functional>\n#include <iomanip>\n#include <list>\n#include <numeric>\n#include <cmath>\n#include <cstdint>\n#include <iostream>\n#include <iterator>\n#include <map>\n#include <queue>\n#include <set>\n#include <sstream>\n#include <stack>\n#include <string>\n#include <unordered_map>\n#include <unordered_set>\n#include <utility>\n#include <vector>\nusing namespace std;\n\nclass Solution {\npublic:\n    int numIslands(vector<vector<char>>& grid) {\n        \n    }\n};",
           "harnessCode": "\nnamespace _harness {\nvoid skipWs(const string& s, size_t& i) {\n    while (i < s.size() && isspace(static_cast<unsigned char>(s[i]))) ++i;\n}\nint parseInt(const string& s, size_t& i) {\n    skipWs(s, i);\n    bool neg = false;\n    if (i < s.size() && s[i] == '-') { neg = true; ++i; }\n    long long v = 0;\n    while (i < s.size() && isdigit(static_cast<unsigned char>(s[i]))) {\n        v = v * 10 + (s[i] - '0');\n        ++i;\n    }\n    return static_cast<int>(neg ? -v : v);\n}\ndouble parseDouble(const string& s, size_t& i) {\n    skipWs(s, i);\n    size_t start = i;\n    if (i < s.size() && (s[i] == '-' || s[i] == '+')) ++i;\n    while (i < s.size() && (isdigit(static_cast<unsigned char>(s[i])) || s[i] == '.' || s[i] == 'e' || s[i] == 'E' || s[i] == '+' || s[i] == '-')) {\n        if ((s[i] == '+' || s[i] == '-') && i > start && s[i - 1] != 'e' && s[i - 1] != 'E') break;\n        ++i;\n    }\n    return stod(s.substr(start, i - start));\n}\nstring parseStr(const string& s, size_t& i) {\n    skipWs(s, i);\n    string res;\n    if (i >= s.size() || s[i] != '\"') return res;\n    ++i;\n    while (i < s.size() && s[i] != '\"') {\n        if (s[i] == '\\\\' && i + 1 < s.size()) {\n            ++i;\n            char c = s[i];\n            if (c == 'n') res.push_back('\\n');\n            else if (c == 't') res.push_back('\\t');\n            else if (c == 'r') res.push_back('\\r');\n            else res.push_back(c);\n        } else {\n            res.push_back(s[i]);\n        }\n        ++i;\n    }\n    if (i < s.size() && s[i] == '\"') ++i;\n    return res;\n}\nvector<int> parseIntVec(const string& s, size_t& i) {\n    skipWs(s, i);\n    vector<int> res;\n    if (i < s.size() && s[i] == '[') ++i;\n    while (i < s.size()) {\n        skipWs(s, i);\n        if (i < s.size() && s[i] == ']') { ++i; break; }\n        res.push_back(parseInt(s, i));\n        skipWs(s, i);\n        if (i < s.size() && s[i] == ',') ++i;\n    }\n    return res;\n}\nvector<vector<int>> parseIntMat(const string& s, size_t& i) {\n    skipWs(s, i);\n    vector<vector<int>> res;\n    if (i < s.size() && s[i] == '[') ++i;\n    while (i < s.size()) {\n        skipWs(s, i);\n        if (i < s.size() && s[i] == ']') { ++i; break; }\n        res.push_back(parseIntVec(s, i));\n        skipWs(s, i);\n        if (i < s.size() && s[i] == ',') ++i;\n    }\n    return res;\n}\nvector<pair<bool, int>> parseNullableIntVec(const string& s, size_t& i) {\n    skipWs(s, i);\n    vector<pair<bool, int>> res;\n    if (i < s.size() && s[i] == '[') ++i;\n    while (i < s.size()) {\n        skipWs(s, i);\n        if (i < s.size() && s[i] == ']') { ++i; break; }\n        if (s.compare(i, 4, \"null\") == 0) {\n            i += 4;\n            res.push_back({false, 0});\n        } else {\n            res.push_back({true, parseInt(s, i)});\n        }\n        skipWs(s, i);\n        if (i < s.size() && s[i] == ',') ++i;\n    }\n    return res;\n}\nvector<string> parseStrVec(const string& s, size_t& i) {\n    skipWs(s, i);\n    vector<string> res;\n    if (i < s.size() && s[i] == '[') ++i;\n    while (i < s.size()) {\n        skipWs(s, i);\n        if (i < s.size() && s[i] == ']') { ++i; break; }\n        res.push_back(parseStr(s, i));\n        skipWs(s, i);\n        if (i < s.size() && s[i] == ',') ++i;\n    }\n    return res;\n}\nvector<vector<string>> parseStrMat(const string& s, size_t& i) {\n    skipWs(s, i);\n    vector<vector<string>> res;\n    if (i < s.size() && s[i] == '[') ++i;\n    while (i < s.size()) {\n        skipWs(s, i);\n        if (i < s.size() && s[i] == ']') { ++i; break; }\n        res.push_back(parseStrVec(s, i));\n        skipWs(s, i);\n        if (i < s.size() && s[i] == ',') ++i;\n    }\n    return res;\n}\nvector<char> parseCharVec(const string& s, size_t& i) {\n    vector<string> vs = parseStrVec(s, i);\n    vector<char> out;\n    out.reserve(vs.size());\n    for (const auto& cell : vs) out.push_back(cell.empty() ? '\\0' : cell[0]);\n    return out;\n}\nvector<vector<char>> parseCharGrid(const string& s, size_t& i) {\n    skipWs(s, i);\n    vector<vector<char>> grid;\n    if (i < s.size() && s[i] == '[') ++i;\n    while (i < s.size()) {\n        skipWs(s, i);\n        if (i < s.size() && s[i] == ']') { ++i; break; }\n        grid.push_back(parseCharVec(s, i));\n        skipWs(s, i);\n        if (i < s.size() && s[i] == ',') ++i;\n    }\n    return grid;\n}\nstruct JVal {\n    enum Kind { JNULL, JBOOL, JINT, JSTR, JARR } kind = JNULL;\n    bool bval = false;\n    int ival = 0;\n    string sval;\n    vector<JVal> arr;\n};\nJVal parseAny(const string& s, size_t& i) {\n    skipWs(s, i);\n    JVal v;\n    if (i >= s.size()) return v;\n    if (s[i] == '\"') { v.kind = JVal::JSTR; v.sval = parseStr(s, i); return v; }\n    if (s[i] == '[') {\n        v.kind = JVal::JARR;\n        ++i;\n        while (i < s.size()) {\n            skipWs(s, i);\n            if (i < s.size() && s[i] == ']') { ++i; break; }\n            v.arr.push_back(parseAny(s, i));\n            skipWs(s, i);\n            if (i < s.size() && s[i] == ',') ++i;\n        }\n        return v;\n    }\n    if (s.compare(i, 4, \"null\") == 0) { i += 4; v.kind = JVal::JNULL; return v; }\n    if (s.compare(i, 4, \"true\") == 0) { i += 4; v.kind = JVal::JBOOL; v.bval = true; return v; }\n    if (s.compare(i, 5, \"false\") == 0) { i += 5; v.kind = JVal::JBOOL; v.bval = false; return v; }\n    v.kind = JVal::JINT;\n    v.ival = parseInt(s, i);\n    return v;\n}\nstring jsonStr(const string& v) {\n    string out = \"\\\"\";\n    for (char c : v) {\n        if (c == '\\\\') out += \"\\\\\\\\\";\n        else if (c == '\"') out += \"\\\\\\\"\";\n        else if (c == '\\n') out += \"\\\\n\";\n        else if (c == '\\r') out += \"\\\\r\";\n        else if (c == '\\t') out += \"\\\\t\";\n        else out.push_back(c);\n    }\n    out.push_back('\"');\n    return out;\n}\nstring jsonIntVec(const vector<int>& v) {\n    string out = \"[\";\n    for (size_t k = 0; k < v.size(); ++k) {\n        if (k > 0) out += \", \";\n        out += to_string(v[k]);\n    }\n    out.push_back(']');\n    return out;\n}\nstring jsonIntMat(const vector<vector<int>>& m) {\n    string out = \"[\";\n    for (size_t k = 0; k < m.size(); ++k) {\n        if (k > 0) out += \", \";\n        out += jsonIntVec(m[k]);\n    }\n    out.push_back(']');\n    return out;\n}\nstring jsonStrVec(const vector<string>& v) {\n    string out = \"[\";\n    for (size_t k = 0; k < v.size(); ++k) {\n        if (k > 0) out += \", \";\n        out += jsonStr(v[k]);\n    }\n    out.push_back(']');\n    return out;\n}\nstring jsonStrMat(const vector<vector<string>>& m) {\n    string out = \"[\";\n    for (size_t k = 0; k < m.size(); ++k) {\n        if (k > 0) out += \", \";\n        out += jsonStrVec(m[k]);\n    }\n    out.push_back(']');\n    return out;\n}\nstring jsonCharGrid(const vector<vector<char>>& g) {\n    string out = \"[\";\n    for (size_t r = 0; r < g.size(); ++r) {\n        if (r > 0) out += \", \";\n        out += \"[\";\n        for (size_t c = 0; c < g[r].size(); ++c) {\n            if (c > 0) out += \", \";\n            out += jsonStr(string(1, g[r][c]));\n        }\n        out += \"]\";\n    }\n    out.push_back(']');\n    return out;\n}\nstring fmtDoubleTrim(double v) {\n    double r = round(v * 100000.0) / 100000.0;\n    if (fabs(r) < 1e-12) r = 0.0;\n    if (r == trunc(r)) return to_string(static_cast<long long>(r)) + \".0\";\n    ostringstream oss;\n    oss << fixed;\n    oss.precision(5);\n    oss << r;\n    string s = oss.str();\n    while (!s.empty() && s.back() == '0') s.pop_back();\n    if (!s.empty() && s.back() == '.') s.pop_back();\n    return s;\n}\nstring fmtDoubleFixed5(double v) {\n    if (fabs(v) < 1e-12) v = 0.0;\n    ostringstream oss;\n    oss << fixed;\n    oss.precision(5);\n    oss << v;\n    return oss.str();\n}\n}\n\nint main() {\n    string raw((istreambuf_iterator<char>(cin)), istreambuf_iterator<char>());\n    size_t idx = 0;\n    vector<vector<char>> p0 = _harness::parseCharGrid(raw, idx);\n    int res = Solution().numIslands(p0);\n    cout << res << endl;\n    return 0;\n}\n"
         }
-      }
+      },
+      "hiddenCases": [
+        {
+          "input": "[[\"0\"]]",
+          "variables": [
+            {
+              "name": "grid",
+              "value": "[[\"0\"]]"
+            }
+          ],
+          "expectedOutput": "0"
+        },
+        {
+          "input": "[[\"1\"]]",
+          "variables": [
+            {
+              "name": "grid",
+              "value": "[[\"1\"]]"
+            }
+          ],
+          "expectedOutput": "1"
+        },
+        {
+          "input": "[[\"1\", \"1\", \"0\", \"0\", \"0\"], [\"1\", \"1\", \"0\", \"0\", \"0\"], [\"0\", \"0\", \"1\", \"0\", \"0\"], [\"0\", \"0\", \"0\", \"1\", \"1\"]]",
+          "variables": [
+            {
+              "name": "grid",
+              "value": "[[\"1\", \"1\", \"0\", \"0\", \"0\"], [\"1\", \"1\", \"0\", \"0\", \"0\"], [\"0\", \"0\", \"1\", \"0\", \"0\"], [\"0\", \"0\", \"0\", \"1\", \"1\"]]"
+            }
+          ],
+          "expectedOutput": "3"
+        },
+        {
+          "input": "[[\"1\", \"0\", \"1\"], [\"0\", \"1\", \"0\"], [\"1\", \"0\", \"1\"]]",
+          "variables": [
+            {
+              "name": "grid",
+              "value": "[[\"1\", \"0\", \"1\"], [\"0\", \"1\", \"0\"], [\"1\", \"0\", \"1\"]]"
+            }
+          ],
+          "expectedOutput": "5"
+        }
+      ]
     },
     {
       "slug": "max-area-of-island",
@@ -93,7 +135,49 @@
           "starterCode": "#include <algorithm>\n#include <cctype>\n#include <climits>\n#include <cstring>\n#include <deque>\n#include <functional>\n#include <iomanip>\n#include <list>\n#include <numeric>\n#include <cmath>\n#include <cstdint>\n#include <iostream>\n#include <iterator>\n#include <map>\n#include <queue>\n#include <set>\n#include <sstream>\n#include <stack>\n#include <string>\n#include <unordered_map>\n#include <unordered_set>\n#include <utility>\n#include <vector>\nusing namespace std;\n\nclass Solution {\npublic:\n    int maxAreaOfIsland(vector<vector<int>>& grid) {\n        \n    }\n};",
           "harnessCode": "\nnamespace _harness {\nvoid skipWs(const string& s, size_t& i) {\n    while (i < s.size() && isspace(static_cast<unsigned char>(s[i]))) ++i;\n}\nint parseInt(const string& s, size_t& i) {\n    skipWs(s, i);\n    bool neg = false;\n    if (i < s.size() && s[i] == '-') { neg = true; ++i; }\n    long long v = 0;\n    while (i < s.size() && isdigit(static_cast<unsigned char>(s[i]))) {\n        v = v * 10 + (s[i] - '0');\n        ++i;\n    }\n    return static_cast<int>(neg ? -v : v);\n}\ndouble parseDouble(const string& s, size_t& i) {\n    skipWs(s, i);\n    size_t start = i;\n    if (i < s.size() && (s[i] == '-' || s[i] == '+')) ++i;\n    while (i < s.size() && (isdigit(static_cast<unsigned char>(s[i])) || s[i] == '.' || s[i] == 'e' || s[i] == 'E' || s[i] == '+' || s[i] == '-')) {\n        if ((s[i] == '+' || s[i] == '-') && i > start && s[i - 1] != 'e' && s[i - 1] != 'E') break;\n        ++i;\n    }\n    return stod(s.substr(start, i - start));\n}\nstring parseStr(const string& s, size_t& i) {\n    skipWs(s, i);\n    string res;\n    if (i >= s.size() || s[i] != '\"') return res;\n    ++i;\n    while (i < s.size() && s[i] != '\"') {\n        if (s[i] == '\\\\' && i + 1 < s.size()) {\n            ++i;\n            char c = s[i];\n            if (c == 'n') res.push_back('\\n');\n            else if (c == 't') res.push_back('\\t');\n            else if (c == 'r') res.push_back('\\r');\n            else res.push_back(c);\n        } else {\n            res.push_back(s[i]);\n        }\n        ++i;\n    }\n    if (i < s.size() && s[i] == '\"') ++i;\n    return res;\n}\nvector<int> parseIntVec(const string& s, size_t& i) {\n    skipWs(s, i);\n    vector<int> res;\n    if (i < s.size() && s[i] == '[') ++i;\n    while (i < s.size()) {\n        skipWs(s, i);\n        if (i < s.size() && s[i] == ']') { ++i; break; }\n        res.push_back(parseInt(s, i));\n        skipWs(s, i);\n        if (i < s.size() && s[i] == ',') ++i;\n    }\n    return res;\n}\nvector<vector<int>> parseIntMat(const string& s, size_t& i) {\n    skipWs(s, i);\n    vector<vector<int>> res;\n    if (i < s.size() && s[i] == '[') ++i;\n    while (i < s.size()) {\n        skipWs(s, i);\n        if (i < s.size() && s[i] == ']') { ++i; break; }\n        res.push_back(parseIntVec(s, i));\n        skipWs(s, i);\n        if (i < s.size() && s[i] == ',') ++i;\n    }\n    return res;\n}\nvector<pair<bool, int>> parseNullableIntVec(const string& s, size_t& i) {\n    skipWs(s, i);\n    vector<pair<bool, int>> res;\n    if (i < s.size() && s[i] == '[') ++i;\n    while (i < s.size()) {\n        skipWs(s, i);\n        if (i < s.size() && s[i] == ']') { ++i; break; }\n        if (s.compare(i, 4, \"null\") == 0) {\n            i += 4;\n            res.push_back({false, 0});\n        } else {\n            res.push_back({true, parseInt(s, i)});\n        }\n        skipWs(s, i);\n        if (i < s.size() && s[i] == ',') ++i;\n    }\n    return res;\n}\nvector<string> parseStrVec(const string& s, size_t& i) {\n    skipWs(s, i);\n    vector<string> res;\n    if (i < s.size() && s[i] == '[') ++i;\n    while (i < s.size()) {\n        skipWs(s, i);\n        if (i < s.size() && s[i] == ']') { ++i; break; }\n        res.push_back(parseStr(s, i));\n        skipWs(s, i);\n        if (i < s.size() && s[i] == ',') ++i;\n    }\n    return res;\n}\nvector<vector<string>> parseStrMat(const string& s, size_t& i) {\n    skipWs(s, i);\n    vector<vector<string>> res;\n    if (i < s.size() && s[i] == '[') ++i;\n    while (i < s.size()) {\n        skipWs(s, i);\n        if (i < s.size() && s[i] == ']') { ++i; break; }\n        res.push_back(parseStrVec(s, i));\n        skipWs(s, i);\n        if (i < s.size() && s[i] == ',') ++i;\n    }\n    return res;\n}\nvector<char> parseCharVec(const string& s, size_t& i) {\n    vector<string> vs = parseStrVec(s, i);\n    vector<char> out;\n    out.reserve(vs.size());\n    for (const auto& cell : vs) out.push_back(cell.empty() ? '\\0' : cell[0]);\n    return out;\n}\nvector<vector<char>> parseCharGrid(const string& s, size_t& i) {\n    skipWs(s, i);\n    vector<vector<char>> grid;\n    if (i < s.size() && s[i] == '[') ++i;\n    while (i < s.size()) {\n        skipWs(s, i);\n        if (i < s.size() && s[i] == ']') { ++i; break; }\n        grid.push_back(parseCharVec(s, i));\n        skipWs(s, i);\n        if (i < s.size() && s[i] == ',') ++i;\n    }\n    return grid;\n}\nstruct JVal {\n    enum Kind { JNULL, JBOOL, JINT, JSTR, JARR } kind = JNULL;\n    bool bval = false;\n    int ival = 0;\n    string sval;\n    vector<JVal> arr;\n};\nJVal parseAny(const string& s, size_t& i) {\n    skipWs(s, i);\n    JVal v;\n    if (i >= s.size()) return v;\n    if (s[i] == '\"') { v.kind = JVal::JSTR; v.sval = parseStr(s, i); return v; }\n    if (s[i] == '[') {\n        v.kind = JVal::JARR;\n        ++i;\n        while (i < s.size()) {\n            skipWs(s, i);\n            if (i < s.size() && s[i] == ']') { ++i; break; }\n            v.arr.push_back(parseAny(s, i));\n            skipWs(s, i);\n            if (i < s.size() && s[i] == ',') ++i;\n        }\n        return v;\n    }\n    if (s.compare(i, 4, \"null\") == 0) { i += 4; v.kind = JVal::JNULL; return v; }\n    if (s.compare(i, 4, \"true\") == 0) { i += 4; v.kind = JVal::JBOOL; v.bval = true; return v; }\n    if (s.compare(i, 5, \"false\") == 0) { i += 5; v.kind = JVal::JBOOL; v.bval = false; return v; }\n    v.kind = JVal::JINT;\n    v.ival = parseInt(s, i);\n    return v;\n}\nstring jsonStr(const string& v) {\n    string out = \"\\\"\";\n    for (char c : v) {\n        if (c == '\\\\') out += \"\\\\\\\\\";\n        else if (c == '\"') out += \"\\\\\\\"\";\n        else if (c == '\\n') out += \"\\\\n\";\n        else if (c == '\\r') out += \"\\\\r\";\n        else if (c == '\\t') out += \"\\\\t\";\n        else out.push_back(c);\n    }\n    out.push_back('\"');\n    return out;\n}\nstring jsonIntVec(const vector<int>& v) {\n    string out = \"[\";\n    for (size_t k = 0; k < v.size(); ++k) {\n        if (k > 0) out += \", \";\n        out += to_string(v[k]);\n    }\n    out.push_back(']');\n    return out;\n}\nstring jsonIntMat(const vector<vector<int>>& m) {\n    string out = \"[\";\n    for (size_t k = 0; k < m.size(); ++k) {\n        if (k > 0) out += \", \";\n        out += jsonIntVec(m[k]);\n    }\n    out.push_back(']');\n    return out;\n}\nstring jsonStrVec(const vector<string>& v) {\n    string out = \"[\";\n    for (size_t k = 0; k < v.size(); ++k) {\n        if (k > 0) out += \", \";\n        out += jsonStr(v[k]);\n    }\n    out.push_back(']');\n    return out;\n}\nstring jsonStrMat(const vector<vector<string>>& m) {\n    string out = \"[\";\n    for (size_t k = 0; k < m.size(); ++k) {\n        if (k > 0) out += \", \";\n        out += jsonStrVec(m[k]);\n    }\n    out.push_back(']');\n    return out;\n}\nstring jsonCharGrid(const vector<vector<char>>& g) {\n    string out = \"[\";\n    for (size_t r = 0; r < g.size(); ++r) {\n        if (r > 0) out += \", \";\n        out += \"[\";\n        for (size_t c = 0; c < g[r].size(); ++c) {\n            if (c > 0) out += \", \";\n            out += jsonStr(string(1, g[r][c]));\n        }\n        out += \"]\";\n    }\n    out.push_back(']');\n    return out;\n}\nstring fmtDoubleTrim(double v) {\n    double r = round(v * 100000.0) / 100000.0;\n    if (fabs(r) < 1e-12) r = 0.0;\n    if (r == trunc(r)) return to_string(static_cast<long long>(r)) + \".0\";\n    ostringstream oss;\n    oss << fixed;\n    oss.precision(5);\n    oss << r;\n    string s = oss.str();\n    while (!s.empty() && s.back() == '0') s.pop_back();\n    if (!s.empty() && s.back() == '.') s.pop_back();\n    return s;\n}\nstring fmtDoubleFixed5(double v) {\n    if (fabs(v) < 1e-12) v = 0.0;\n    ostringstream oss;\n    oss << fixed;\n    oss.precision(5);\n    oss << v;\n    return oss.str();\n}\n}\n\nint main() {\n    string raw((istreambuf_iterator<char>(cin)), istreambuf_iterator<char>());\n    size_t idx = 0;\n    vector<vector<int>> p0 = _harness::parseIntMat(raw, idx);\n    int res = Solution().maxAreaOfIsland(p0);\n    cout << res << endl;\n    return 0;\n}\n"
         }
-      }
+      },
+      "hiddenCases": [
+        {
+          "input": "[[0, 0, 0]]",
+          "variables": [
+            {
+              "name": "grid",
+              "value": "[[0, 0, 0]]"
+            }
+          ],
+          "expectedOutput": "0"
+        },
+        {
+          "input": "[[1, 1, 1]]",
+          "variables": [
+            {
+              "name": "grid",
+              "value": "[[1, 1, 1]]"
+            }
+          ],
+          "expectedOutput": "3"
+        },
+        {
+          "input": "[[1, 1, 0, 0, 0], [1, 1, 0, 0, 0], [0, 0, 0, 1, 1], [0, 0, 0, 1, 1]]",
+          "variables": [
+            {
+              "name": "grid",
+              "value": "[[1, 1, 0, 0, 0], [1, 1, 0, 0, 0], [0, 0, 0, 1, 1], [0, 0, 0, 1, 1]]"
+            }
+          ],
+          "expectedOutput": "4"
+        },
+        {
+          "input": "[[0, 1, 0, 1], [1, 1, 1, 0], [0, 1, 0, 1]]",
+          "variables": [
+            {
+              "name": "grid",
+              "value": "[[0, 1, 0, 1], [1, 1, 1, 0], [0, 1, 0, 1]]"
+            }
+          ],
+          "expectedOutput": "5"
+        }
+      ]
     },
     {
       "slug": "clone-graph",
@@ -149,7 +233,49 @@
           "starterCode": "#include <algorithm>\n#include <cctype>\n#include <climits>\n#include <cstring>\n#include <deque>\n#include <functional>\n#include <iomanip>\n#include <list>\n#include <numeric>\n#include <cmath>\n#include <cstdint>\n#include <iostream>\n#include <iterator>\n#include <map>\n#include <queue>\n#include <set>\n#include <sstream>\n#include <stack>\n#include <string>\n#include <unordered_map>\n#include <unordered_set>\n#include <utility>\n#include <vector>\nusing namespace std;\n\nclass Node {\npublic:\n    int val;\n    vector<Node*> neighbors;\n    Node() : val(0), neighbors(vector<Node*>()) {}\n    Node(int _val) : val(_val), neighbors(vector<Node*>()) {}\n    Node(int _val, vector<Node*> _neighbors) : val(_val), neighbors(_neighbors) {}\n};\n\nclass Solution {\npublic:\n    Node* cloneGraph(Node* node) {\n        \n    }\n};",
           "harnessCode": "\nnamespace _harness {\nvoid skipWs(const string& s, size_t& i) {\n    while (i < s.size() && isspace(static_cast<unsigned char>(s[i]))) ++i;\n}\nint parseInt(const string& s, size_t& i) {\n    skipWs(s, i);\n    bool neg = false;\n    if (i < s.size() && s[i] == '-') { neg = true; ++i; }\n    long long v = 0;\n    while (i < s.size() && isdigit(static_cast<unsigned char>(s[i]))) {\n        v = v * 10 + (s[i] - '0');\n        ++i;\n    }\n    return static_cast<int>(neg ? -v : v);\n}\ndouble parseDouble(const string& s, size_t& i) {\n    skipWs(s, i);\n    size_t start = i;\n    if (i < s.size() && (s[i] == '-' || s[i] == '+')) ++i;\n    while (i < s.size() && (isdigit(static_cast<unsigned char>(s[i])) || s[i] == '.' || s[i] == 'e' || s[i] == 'E' || s[i] == '+' || s[i] == '-')) {\n        if ((s[i] == '+' || s[i] == '-') && i > start && s[i - 1] != 'e' && s[i - 1] != 'E') break;\n        ++i;\n    }\n    return stod(s.substr(start, i - start));\n}\nstring parseStr(const string& s, size_t& i) {\n    skipWs(s, i);\n    string res;\n    if (i >= s.size() || s[i] != '\"') return res;\n    ++i;\n    while (i < s.size() && s[i] != '\"') {\n        if (s[i] == '\\\\' && i + 1 < s.size()) {\n            ++i;\n            char c = s[i];\n            if (c == 'n') res.push_back('\\n');\n            else if (c == 't') res.push_back('\\t');\n            else if (c == 'r') res.push_back('\\r');\n            else res.push_back(c);\n        } else {\n            res.push_back(s[i]);\n        }\n        ++i;\n    }\n    if (i < s.size() && s[i] == '\"') ++i;\n    return res;\n}\nvector<int> parseIntVec(const string& s, size_t& i) {\n    skipWs(s, i);\n    vector<int> res;\n    if (i < s.size() && s[i] == '[') ++i;\n    while (i < s.size()) {\n        skipWs(s, i);\n        if (i < s.size() && s[i] == ']') { ++i; break; }\n        res.push_back(parseInt(s, i));\n        skipWs(s, i);\n        if (i < s.size() && s[i] == ',') ++i;\n    }\n    return res;\n}\nvector<vector<int>> parseIntMat(const string& s, size_t& i) {\n    skipWs(s, i);\n    vector<vector<int>> res;\n    if (i < s.size() && s[i] == '[') ++i;\n    while (i < s.size()) {\n        skipWs(s, i);\n        if (i < s.size() && s[i] == ']') { ++i; break; }\n        res.push_back(parseIntVec(s, i));\n        skipWs(s, i);\n        if (i < s.size() && s[i] == ',') ++i;\n    }\n    return res;\n}\nvector<pair<bool, int>> parseNullableIntVec(const string& s, size_t& i) {\n    skipWs(s, i);\n    vector<pair<bool, int>> res;\n    if (i < s.size() && s[i] == '[') ++i;\n    while (i < s.size()) {\n        skipWs(s, i);\n        if (i < s.size() && s[i] == ']') { ++i; break; }\n        if (s.compare(i, 4, \"null\") == 0) {\n            i += 4;\n            res.push_back({false, 0});\n        } else {\n            res.push_back({true, parseInt(s, i)});\n        }\n        skipWs(s, i);\n        if (i < s.size() && s[i] == ',') ++i;\n    }\n    return res;\n}\nvector<string> parseStrVec(const string& s, size_t& i) {\n    skipWs(s, i);\n    vector<string> res;\n    if (i < s.size() && s[i] == '[') ++i;\n    while (i < s.size()) {\n        skipWs(s, i);\n        if (i < s.size() && s[i] == ']') { ++i; break; }\n        res.push_back(parseStr(s, i));\n        skipWs(s, i);\n        if (i < s.size() && s[i] == ',') ++i;\n    }\n    return res;\n}\nvector<vector<string>> parseStrMat(const string& s, size_t& i) {\n    skipWs(s, i);\n    vector<vector<string>> res;\n    if (i < s.size() && s[i] == '[') ++i;\n    while (i < s.size()) {\n        skipWs(s, i);\n        if (i < s.size() && s[i] == ']') { ++i; break; }\n        res.push_back(parseStrVec(s, i));\n        skipWs(s, i);\n        if (i < s.size() && s[i] == ',') ++i;\n    }\n    return res;\n}\nvector<char> parseCharVec(const string& s, size_t& i) {\n    vector<string> vs = parseStrVec(s, i);\n    vector<char> out;\n    out.reserve(vs.size());\n    for (const auto& cell : vs) out.push_back(cell.empty() ? '\\0' : cell[0]);\n    return out;\n}\nvector<vector<char>> parseCharGrid(const string& s, size_t& i) {\n    skipWs(s, i);\n    vector<vector<char>> grid;\n    if (i < s.size() && s[i] == '[') ++i;\n    while (i < s.size()) {\n        skipWs(s, i);\n        if (i < s.size() && s[i] == ']') { ++i; break; }\n        grid.push_back(parseCharVec(s, i));\n        skipWs(s, i);\n        if (i < s.size() && s[i] == ',') ++i;\n    }\n    return grid;\n}\nstruct JVal {\n    enum Kind { JNULL, JBOOL, JINT, JSTR, JARR } kind = JNULL;\n    bool bval = false;\n    int ival = 0;\n    string sval;\n    vector<JVal> arr;\n};\nJVal parseAny(const string& s, size_t& i) {\n    skipWs(s, i);\n    JVal v;\n    if (i >= s.size()) return v;\n    if (s[i] == '\"') { v.kind = JVal::JSTR; v.sval = parseStr(s, i); return v; }\n    if (s[i] == '[') {\n        v.kind = JVal::JARR;\n        ++i;\n        while (i < s.size()) {\n            skipWs(s, i);\n            if (i < s.size() && s[i] == ']') { ++i; break; }\n            v.arr.push_back(parseAny(s, i));\n            skipWs(s, i);\n            if (i < s.size() && s[i] == ',') ++i;\n        }\n        return v;\n    }\n    if (s.compare(i, 4, \"null\") == 0) { i += 4; v.kind = JVal::JNULL; return v; }\n    if (s.compare(i, 4, \"true\") == 0) { i += 4; v.kind = JVal::JBOOL; v.bval = true; return v; }\n    if (s.compare(i, 5, \"false\") == 0) { i += 5; v.kind = JVal::JBOOL; v.bval = false; return v; }\n    v.kind = JVal::JINT;\n    v.ival = parseInt(s, i);\n    return v;\n}\nstring jsonStr(const string& v) {\n    string out = \"\\\"\";\n    for (char c : v) {\n        if (c == '\\\\') out += \"\\\\\\\\\";\n        else if (c == '\"') out += \"\\\\\\\"\";\n        else if (c == '\\n') out += \"\\\\n\";\n        else if (c == '\\r') out += \"\\\\r\";\n        else if (c == '\\t') out += \"\\\\t\";\n        else out.push_back(c);\n    }\n    out.push_back('\"');\n    return out;\n}\nstring jsonIntVec(const vector<int>& v) {\n    string out = \"[\";\n    for (size_t k = 0; k < v.size(); ++k) {\n        if (k > 0) out += \", \";\n        out += to_string(v[k]);\n    }\n    out.push_back(']');\n    return out;\n}\nstring jsonIntMat(const vector<vector<int>>& m) {\n    string out = \"[\";\n    for (size_t k = 0; k < m.size(); ++k) {\n        if (k > 0) out += \", \";\n        out += jsonIntVec(m[k]);\n    }\n    out.push_back(']');\n    return out;\n}\nstring jsonStrVec(const vector<string>& v) {\n    string out = \"[\";\n    for (size_t k = 0; k < v.size(); ++k) {\n        if (k > 0) out += \", \";\n        out += jsonStr(v[k]);\n    }\n    out.push_back(']');\n    return out;\n}\nstring jsonStrMat(const vector<vector<string>>& m) {\n    string out = \"[\";\n    for (size_t k = 0; k < m.size(); ++k) {\n        if (k > 0) out += \", \";\n        out += jsonStrVec(m[k]);\n    }\n    out.push_back(']');\n    return out;\n}\nstring jsonCharGrid(const vector<vector<char>>& g) {\n    string out = \"[\";\n    for (size_t r = 0; r < g.size(); ++r) {\n        if (r > 0) out += \", \";\n        out += \"[\";\n        for (size_t c = 0; c < g[r].size(); ++c) {\n            if (c > 0) out += \", \";\n            out += jsonStr(string(1, g[r][c]));\n        }\n        out += \"]\";\n    }\n    out.push_back(']');\n    return out;\n}\nstring fmtDoubleTrim(double v) {\n    double r = round(v * 100000.0) / 100000.0;\n    if (fabs(r) < 1e-12) r = 0.0;\n    if (r == trunc(r)) return to_string(static_cast<long long>(r)) + \".0\";\n    ostringstream oss;\n    oss << fixed;\n    oss.precision(5);\n    oss << r;\n    string s = oss.str();\n    while (!s.empty() && s.back() == '0') s.pop_back();\n    if (!s.empty() && s.back() == '.') s.pop_back();\n    return s;\n}\nstring fmtDoubleFixed5(double v) {\n    if (fabs(v) < 1e-12) v = 0.0;\n    ostringstream oss;\n    oss << fixed;\n    oss.precision(5);\n    oss << v;\n    return oss.str();\n}\n}\n\nint main() {\n    string raw((istreambuf_iterator<char>(cin)), istreambuf_iterator<char>());\n    size_t idx = 0;\n    vector<vector<int>> adj = _harness::parseIntMat(raw, idx);\n    if (adj.empty()) {\n        Node* res = Solution().cloneGraph(nullptr);\n        cout << (res == nullptr ? \"[]\" : \"ERROR\") << endl;\n        return 0;\n    }\n    vector<Node*> nodes;\n    unordered_set<Node*> orig;\n    for (size_t k = 0; k < adj.size(); ++k) {\n        Node* nd = new Node(static_cast<int>(k + 1));\n        nodes.push_back(nd);\n        orig.insert(nd);\n    }\n    for (size_t k = 0; k < adj.size(); ++k) {\n        for (int nb : adj[k]) nodes[k]->neighbors.push_back(nodes[nb - 1]);\n    }\n    Node* res = Solution().cloneGraph(nodes[0]);\n    map<int, Node*> visited;\n    queue<Node*> q;\n    q.push(res);\n    while (!q.empty()) {\n        Node* nd = q.front(); q.pop();\n        if (!nd || visited.count(nd->val)) continue;\n        if (orig.count(nd)) { cerr << \"Not a deep copy\" << endl; return 1; }\n        visited[nd->val] = nd;\n        for (Node* nb : nd->neighbors) {\n            if (!visited.count(nb->val)) q.push(nb);\n        }\n    }\n    cout << \"[\";\n    for (size_t k = 1; k <= visited.size(); ++k) {\n        if (k > 1) cout << \", \";\n        Node* nd = visited[static_cast<int>(k)];\n        cout << \"[\";\n        for (size_t m = 0; m < nd->neighbors.size(); ++m) {\n            if (m > 0) cout << \", \";\n            cout << nd->neighbors[m]->val;\n        }\n        cout << \"]\";\n    }\n    cout << \"]\" << endl;\n    return 0;\n}\n"
         }
-      }
+      },
+      "hiddenCases": [
+        {
+          "input": "[]",
+          "variables": [
+            {
+              "name": "adjList",
+              "value": "[]"
+            }
+          ],
+          "expectedOutput": "[]"
+        },
+        {
+          "input": "[[2, 4], [1, 3], [2, 4], [1, 3]]",
+          "variables": [
+            {
+              "name": "adjList",
+              "value": "[[2, 4], [1, 3], [2, 4], [1, 3]]"
+            }
+          ],
+          "expectedOutput": "[[2, 4], [1, 3], [2, 4], [1, 3]]"
+        },
+        {
+          "input": "[[2], [1]]",
+          "variables": [
+            {
+              "name": "adjList",
+              "value": "[[2], [1]]"
+            }
+          ],
+          "expectedOutput": "[[2], [1]]"
+        },
+        {
+          "input": "[[2, 3], [1, 3], [1, 2]]",
+          "variables": [
+            {
+              "name": "adjList",
+              "value": "[[2, 3], [1, 3], [1, 2]]"
+            }
+          ],
+          "expectedOutput": "[[2, 3], [1, 3], [1, 2]]"
+        }
+      ]
     },
     {
       "slug": "walls-and-gates",
@@ -191,7 +317,49 @@
           "starterCode": "#include <algorithm>\n#include <cctype>\n#include <climits>\n#include <cstring>\n#include <deque>\n#include <functional>\n#include <iomanip>\n#include <list>\n#include <numeric>\n#include <cmath>\n#include <cstdint>\n#include <iostream>\n#include <iterator>\n#include <map>\n#include <queue>\n#include <set>\n#include <sstream>\n#include <stack>\n#include <string>\n#include <unordered_map>\n#include <unordered_set>\n#include <utility>\n#include <vector>\nusing namespace std;\n\nclass Solution {\npublic:\n    void islandsAndTreasure(vector<vector<int>>& grid) {\n        \n    }\n};",
           "harnessCode": "\nnamespace _harness {\nvoid skipWs(const string& s, size_t& i) {\n    while (i < s.size() && isspace(static_cast<unsigned char>(s[i]))) ++i;\n}\nint parseInt(const string& s, size_t& i) {\n    skipWs(s, i);\n    bool neg = false;\n    if (i < s.size() && s[i] == '-') { neg = true; ++i; }\n    long long v = 0;\n    while (i < s.size() && isdigit(static_cast<unsigned char>(s[i]))) {\n        v = v * 10 + (s[i] - '0');\n        ++i;\n    }\n    return static_cast<int>(neg ? -v : v);\n}\ndouble parseDouble(const string& s, size_t& i) {\n    skipWs(s, i);\n    size_t start = i;\n    if (i < s.size() && (s[i] == '-' || s[i] == '+')) ++i;\n    while (i < s.size() && (isdigit(static_cast<unsigned char>(s[i])) || s[i] == '.' || s[i] == 'e' || s[i] == 'E' || s[i] == '+' || s[i] == '-')) {\n        if ((s[i] == '+' || s[i] == '-') && i > start && s[i - 1] != 'e' && s[i - 1] != 'E') break;\n        ++i;\n    }\n    return stod(s.substr(start, i - start));\n}\nstring parseStr(const string& s, size_t& i) {\n    skipWs(s, i);\n    string res;\n    if (i >= s.size() || s[i] != '\"') return res;\n    ++i;\n    while (i < s.size() && s[i] != '\"') {\n        if (s[i] == '\\\\' && i + 1 < s.size()) {\n            ++i;\n            char c = s[i];\n            if (c == 'n') res.push_back('\\n');\n            else if (c == 't') res.push_back('\\t');\n            else if (c == 'r') res.push_back('\\r');\n            else res.push_back(c);\n        } else {\n            res.push_back(s[i]);\n        }\n        ++i;\n    }\n    if (i < s.size() && s[i] == '\"') ++i;\n    return res;\n}\nvector<int> parseIntVec(const string& s, size_t& i) {\n    skipWs(s, i);\n    vector<int> res;\n    if (i < s.size() && s[i] == '[') ++i;\n    while (i < s.size()) {\n        skipWs(s, i);\n        if (i < s.size() && s[i] == ']') { ++i; break; }\n        res.push_back(parseInt(s, i));\n        skipWs(s, i);\n        if (i < s.size() && s[i] == ',') ++i;\n    }\n    return res;\n}\nvector<vector<int>> parseIntMat(const string& s, size_t& i) {\n    skipWs(s, i);\n    vector<vector<int>> res;\n    if (i < s.size() && s[i] == '[') ++i;\n    while (i < s.size()) {\n        skipWs(s, i);\n        if (i < s.size() && s[i] == ']') { ++i; break; }\n        res.push_back(parseIntVec(s, i));\n        skipWs(s, i);\n        if (i < s.size() && s[i] == ',') ++i;\n    }\n    return res;\n}\nvector<pair<bool, int>> parseNullableIntVec(const string& s, size_t& i) {\n    skipWs(s, i);\n    vector<pair<bool, int>> res;\n    if (i < s.size() && s[i] == '[') ++i;\n    while (i < s.size()) {\n        skipWs(s, i);\n        if (i < s.size() && s[i] == ']') { ++i; break; }\n        if (s.compare(i, 4, \"null\") == 0) {\n            i += 4;\n            res.push_back({false, 0});\n        } else {\n            res.push_back({true, parseInt(s, i)});\n        }\n        skipWs(s, i);\n        if (i < s.size() && s[i] == ',') ++i;\n    }\n    return res;\n}\nvector<string> parseStrVec(const string& s, size_t& i) {\n    skipWs(s, i);\n    vector<string> res;\n    if (i < s.size() && s[i] == '[') ++i;\n    while (i < s.size()) {\n        skipWs(s, i);\n        if (i < s.size() && s[i] == ']') { ++i; break; }\n        res.push_back(parseStr(s, i));\n        skipWs(s, i);\n        if (i < s.size() && s[i] == ',') ++i;\n    }\n    return res;\n}\nvector<vector<string>> parseStrMat(const string& s, size_t& i) {\n    skipWs(s, i);\n    vector<vector<string>> res;\n    if (i < s.size() && s[i] == '[') ++i;\n    while (i < s.size()) {\n        skipWs(s, i);\n        if (i < s.size() && s[i] == ']') { ++i; break; }\n        res.push_back(parseStrVec(s, i));\n        skipWs(s, i);\n        if (i < s.size() && s[i] == ',') ++i;\n    }\n    return res;\n}\nvector<char> parseCharVec(const string& s, size_t& i) {\n    vector<string> vs = parseStrVec(s, i);\n    vector<char> out;\n    out.reserve(vs.size());\n    for (const auto& cell : vs) out.push_back(cell.empty() ? '\\0' : cell[0]);\n    return out;\n}\nvector<vector<char>> parseCharGrid(const string& s, size_t& i) {\n    skipWs(s, i);\n    vector<vector<char>> grid;\n    if (i < s.size() && s[i] == '[') ++i;\n    while (i < s.size()) {\n        skipWs(s, i);\n        if (i < s.size() && s[i] == ']') { ++i; break; }\n        grid.push_back(parseCharVec(s, i));\n        skipWs(s, i);\n        if (i < s.size() && s[i] == ',') ++i;\n    }\n    return grid;\n}\nstruct JVal {\n    enum Kind { JNULL, JBOOL, JINT, JSTR, JARR } kind = JNULL;\n    bool bval = false;\n    int ival = 0;\n    string sval;\n    vector<JVal> arr;\n};\nJVal parseAny(const string& s, size_t& i) {\n    skipWs(s, i);\n    JVal v;\n    if (i >= s.size()) return v;\n    if (s[i] == '\"') { v.kind = JVal::JSTR; v.sval = parseStr(s, i); return v; }\n    if (s[i] == '[') {\n        v.kind = JVal::JARR;\n        ++i;\n        while (i < s.size()) {\n            skipWs(s, i);\n            if (i < s.size() && s[i] == ']') { ++i; break; }\n            v.arr.push_back(parseAny(s, i));\n            skipWs(s, i);\n            if (i < s.size() && s[i] == ',') ++i;\n        }\n        return v;\n    }\n    if (s.compare(i, 4, \"null\") == 0) { i += 4; v.kind = JVal::JNULL; return v; }\n    if (s.compare(i, 4, \"true\") == 0) { i += 4; v.kind = JVal::JBOOL; v.bval = true; return v; }\n    if (s.compare(i, 5, \"false\") == 0) { i += 5; v.kind = JVal::JBOOL; v.bval = false; return v; }\n    v.kind = JVal::JINT;\n    v.ival = parseInt(s, i);\n    return v;\n}\nstring jsonStr(const string& v) {\n    string out = \"\\\"\";\n    for (char c : v) {\n        if (c == '\\\\') out += \"\\\\\\\\\";\n        else if (c == '\"') out += \"\\\\\\\"\";\n        else if (c == '\\n') out += \"\\\\n\";\n        else if (c == '\\r') out += \"\\\\r\";\n        else if (c == '\\t') out += \"\\\\t\";\n        else out.push_back(c);\n    }\n    out.push_back('\"');\n    return out;\n}\nstring jsonIntVec(const vector<int>& v) {\n    string out = \"[\";\n    for (size_t k = 0; k < v.size(); ++k) {\n        if (k > 0) out += \", \";\n        out += to_string(v[k]);\n    }\n    out.push_back(']');\n    return out;\n}\nstring jsonIntMat(const vector<vector<int>>& m) {\n    string out = \"[\";\n    for (size_t k = 0; k < m.size(); ++k) {\n        if (k > 0) out += \", \";\n        out += jsonIntVec(m[k]);\n    }\n    out.push_back(']');\n    return out;\n}\nstring jsonStrVec(const vector<string>& v) {\n    string out = \"[\";\n    for (size_t k = 0; k < v.size(); ++k) {\n        if (k > 0) out += \", \";\n        out += jsonStr(v[k]);\n    }\n    out.push_back(']');\n    return out;\n}\nstring jsonStrMat(const vector<vector<string>>& m) {\n    string out = \"[\";\n    for (size_t k = 0; k < m.size(); ++k) {\n        if (k > 0) out += \", \";\n        out += jsonStrVec(m[k]);\n    }\n    out.push_back(']');\n    return out;\n}\nstring jsonCharGrid(const vector<vector<char>>& g) {\n    string out = \"[\";\n    for (size_t r = 0; r < g.size(); ++r) {\n        if (r > 0) out += \", \";\n        out += \"[\";\n        for (size_t c = 0; c < g[r].size(); ++c) {\n            if (c > 0) out += \", \";\n            out += jsonStr(string(1, g[r][c]));\n        }\n        out += \"]\";\n    }\n    out.push_back(']');\n    return out;\n}\nstring fmtDoubleTrim(double v) {\n    double r = round(v * 100000.0) / 100000.0;\n    if (fabs(r) < 1e-12) r = 0.0;\n    if (r == trunc(r)) return to_string(static_cast<long long>(r)) + \".0\";\n    ostringstream oss;\n    oss << fixed;\n    oss.precision(5);\n    oss << r;\n    string s = oss.str();\n    while (!s.empty() && s.back() == '0') s.pop_back();\n    if (!s.empty() && s.back() == '.') s.pop_back();\n    return s;\n}\nstring fmtDoubleFixed5(double v) {\n    if (fabs(v) < 1e-12) v = 0.0;\n    ostringstream oss;\n    oss << fixed;\n    oss.precision(5);\n    oss << v;\n    return oss.str();\n}\n}\n\nint main() {\n    string raw((istreambuf_iterator<char>(cin)), istreambuf_iterator<char>());\n    size_t idx = 0;\n    vector<vector<int>> p0 = _harness::parseIntMat(raw, idx);\n    Solution().islandsAndTreasure(p0);\n    cout << _harness::jsonIntMat(p0) << endl;\n    return 0;\n}\n"
         }
-      }
+      },
+      "hiddenCases": [
+        {
+          "input": "[[2147483647]]",
+          "variables": [
+            {
+              "name": "grid",
+              "value": "[[2147483647]]"
+            }
+          ],
+          "expectedOutput": "[[2147483647]]"
+        },
+        {
+          "input": "[[-1, 0, 2147483647]]",
+          "variables": [
+            {
+              "name": "grid",
+              "value": "[[-1, 0, 2147483647]]"
+            }
+          ],
+          "expectedOutput": "[[-1, 0, 1]]"
+        },
+        {
+          "input": "[[0, 2147483647, -1], [2147483647, 2147483647, 2147483647], [-1, 2147483647, 0]]",
+          "variables": [
+            {
+              "name": "grid",
+              "value": "[[0, 2147483647, -1], [2147483647, 2147483647, 2147483647], [-1, 2147483647, 0]]"
+            }
+          ],
+          "expectedOutput": "[[0, 1, -1], [1, 2, 1], [-1, 1, 0]]"
+        },
+        {
+          "input": "[[0, -1], [2147483647, -1]]",
+          "variables": [
+            {
+              "name": "grid",
+              "value": "[[0, -1], [2147483647, -1]]"
+            }
+          ],
+          "expectedOutput": "[[0, -1], [1, -1]]"
+        }
+      ]
     },
     {
       "slug": "rotting-oranges",
@@ -241,7 +409,49 @@
           "starterCode": "#include <algorithm>\n#include <cctype>\n#include <climits>\n#include <cstring>\n#include <deque>\n#include <functional>\n#include <iomanip>\n#include <list>\n#include <numeric>\n#include <cmath>\n#include <cstdint>\n#include <iostream>\n#include <iterator>\n#include <map>\n#include <queue>\n#include <set>\n#include <sstream>\n#include <stack>\n#include <string>\n#include <unordered_map>\n#include <unordered_set>\n#include <utility>\n#include <vector>\nusing namespace std;\n\nclass Solution {\npublic:\n    int orangesRotting(vector<vector<int>>& grid) {\n        \n    }\n};",
           "harnessCode": "\nnamespace _harness {\nvoid skipWs(const string& s, size_t& i) {\n    while (i < s.size() && isspace(static_cast<unsigned char>(s[i]))) ++i;\n}\nint parseInt(const string& s, size_t& i) {\n    skipWs(s, i);\n    bool neg = false;\n    if (i < s.size() && s[i] == '-') { neg = true; ++i; }\n    long long v = 0;\n    while (i < s.size() && isdigit(static_cast<unsigned char>(s[i]))) {\n        v = v * 10 + (s[i] - '0');\n        ++i;\n    }\n    return static_cast<int>(neg ? -v : v);\n}\ndouble parseDouble(const string& s, size_t& i) {\n    skipWs(s, i);\n    size_t start = i;\n    if (i < s.size() && (s[i] == '-' || s[i] == '+')) ++i;\n    while (i < s.size() && (isdigit(static_cast<unsigned char>(s[i])) || s[i] == '.' || s[i] == 'e' || s[i] == 'E' || s[i] == '+' || s[i] == '-')) {\n        if ((s[i] == '+' || s[i] == '-') && i > start && s[i - 1] != 'e' && s[i - 1] != 'E') break;\n        ++i;\n    }\n    return stod(s.substr(start, i - start));\n}\nstring parseStr(const string& s, size_t& i) {\n    skipWs(s, i);\n    string res;\n    if (i >= s.size() || s[i] != '\"') return res;\n    ++i;\n    while (i < s.size() && s[i] != '\"') {\n        if (s[i] == '\\\\' && i + 1 < s.size()) {\n            ++i;\n            char c = s[i];\n            if (c == 'n') res.push_back('\\n');\n            else if (c == 't') res.push_back('\\t');\n            else if (c == 'r') res.push_back('\\r');\n            else res.push_back(c);\n        } else {\n            res.push_back(s[i]);\n        }\n        ++i;\n    }\n    if (i < s.size() && s[i] == '\"') ++i;\n    return res;\n}\nvector<int> parseIntVec(const string& s, size_t& i) {\n    skipWs(s, i);\n    vector<int> res;\n    if (i < s.size() && s[i] == '[') ++i;\n    while (i < s.size()) {\n        skipWs(s, i);\n        if (i < s.size() && s[i] == ']') { ++i; break; }\n        res.push_back(parseInt(s, i));\n        skipWs(s, i);\n        if (i < s.size() && s[i] == ',') ++i;\n    }\n    return res;\n}\nvector<vector<int>> parseIntMat(const string& s, size_t& i) {\n    skipWs(s, i);\n    vector<vector<int>> res;\n    if (i < s.size() && s[i] == '[') ++i;\n    while (i < s.size()) {\n        skipWs(s, i);\n        if (i < s.size() && s[i] == ']') { ++i; break; }\n        res.push_back(parseIntVec(s, i));\n        skipWs(s, i);\n        if (i < s.size() && s[i] == ',') ++i;\n    }\n    return res;\n}\nvector<pair<bool, int>> parseNullableIntVec(const string& s, size_t& i) {\n    skipWs(s, i);\n    vector<pair<bool, int>> res;\n    if (i < s.size() && s[i] == '[') ++i;\n    while (i < s.size()) {\n        skipWs(s, i);\n        if (i < s.size() && s[i] == ']') { ++i; break; }\n        if (s.compare(i, 4, \"null\") == 0) {\n            i += 4;\n            res.push_back({false, 0});\n        } else {\n            res.push_back({true, parseInt(s, i)});\n        }\n        skipWs(s, i);\n        if (i < s.size() && s[i] == ',') ++i;\n    }\n    return res;\n}\nvector<string> parseStrVec(const string& s, size_t& i) {\n    skipWs(s, i);\n    vector<string> res;\n    if (i < s.size() && s[i] == '[') ++i;\n    while (i < s.size()) {\n        skipWs(s, i);\n        if (i < s.size() && s[i] == ']') { ++i; break; }\n        res.push_back(parseStr(s, i));\n        skipWs(s, i);\n        if (i < s.size() && s[i] == ',') ++i;\n    }\n    return res;\n}\nvector<vector<string>> parseStrMat(const string& s, size_t& i) {\n    skipWs(s, i);\n    vector<vector<string>> res;\n    if (i < s.size() && s[i] == '[') ++i;\n    while (i < s.size()) {\n        skipWs(s, i);\n        if (i < s.size() && s[i] == ']') { ++i; break; }\n        res.push_back(parseStrVec(s, i));\n        skipWs(s, i);\n        if (i < s.size() && s[i] == ',') ++i;\n    }\n    return res;\n}\nvector<char> parseCharVec(const string& s, size_t& i) {\n    vector<string> vs = parseStrVec(s, i);\n    vector<char> out;\n    out.reserve(vs.size());\n    for (const auto& cell : vs) out.push_back(cell.empty() ? '\\0' : cell[0]);\n    return out;\n}\nvector<vector<char>> parseCharGrid(const string& s, size_t& i) {\n    skipWs(s, i);\n    vector<vector<char>> grid;\n    if (i < s.size() && s[i] == '[') ++i;\n    while (i < s.size()) {\n        skipWs(s, i);\n        if (i < s.size() && s[i] == ']') { ++i; break; }\n        grid.push_back(parseCharVec(s, i));\n        skipWs(s, i);\n        if (i < s.size() && s[i] == ',') ++i;\n    }\n    return grid;\n}\nstruct JVal {\n    enum Kind { JNULL, JBOOL, JINT, JSTR, JARR } kind = JNULL;\n    bool bval = false;\n    int ival = 0;\n    string sval;\n    vector<JVal> arr;\n};\nJVal parseAny(const string& s, size_t& i) {\n    skipWs(s, i);\n    JVal v;\n    if (i >= s.size()) return v;\n    if (s[i] == '\"') { v.kind = JVal::JSTR; v.sval = parseStr(s, i); return v; }\n    if (s[i] == '[') {\n        v.kind = JVal::JARR;\n        ++i;\n        while (i < s.size()) {\n            skipWs(s, i);\n            if (i < s.size() && s[i] == ']') { ++i; break; }\n            v.arr.push_back(parseAny(s, i));\n            skipWs(s, i);\n            if (i < s.size() && s[i] == ',') ++i;\n        }\n        return v;\n    }\n    if (s.compare(i, 4, \"null\") == 0) { i += 4; v.kind = JVal::JNULL; return v; }\n    if (s.compare(i, 4, \"true\") == 0) { i += 4; v.kind = JVal::JBOOL; v.bval = true; return v; }\n    if (s.compare(i, 5, \"false\") == 0) { i += 5; v.kind = JVal::JBOOL; v.bval = false; return v; }\n    v.kind = JVal::JINT;\n    v.ival = parseInt(s, i);\n    return v;\n}\nstring jsonStr(const string& v) {\n    string out = \"\\\"\";\n    for (char c : v) {\n        if (c == '\\\\') out += \"\\\\\\\\\";\n        else if (c == '\"') out += \"\\\\\\\"\";\n        else if (c == '\\n') out += \"\\\\n\";\n        else if (c == '\\r') out += \"\\\\r\";\n        else if (c == '\\t') out += \"\\\\t\";\n        else out.push_back(c);\n    }\n    out.push_back('\"');\n    return out;\n}\nstring jsonIntVec(const vector<int>& v) {\n    string out = \"[\";\n    for (size_t k = 0; k < v.size(); ++k) {\n        if (k > 0) out += \", \";\n        out += to_string(v[k]);\n    }\n    out.push_back(']');\n    return out;\n}\nstring jsonIntMat(const vector<vector<int>>& m) {\n    string out = \"[\";\n    for (size_t k = 0; k < m.size(); ++k) {\n        if (k > 0) out += \", \";\n        out += jsonIntVec(m[k]);\n    }\n    out.push_back(']');\n    return out;\n}\nstring jsonStrVec(const vector<string>& v) {\n    string out = \"[\";\n    for (size_t k = 0; k < v.size(); ++k) {\n        if (k > 0) out += \", \";\n        out += jsonStr(v[k]);\n    }\n    out.push_back(']');\n    return out;\n}\nstring jsonStrMat(const vector<vector<string>>& m) {\n    string out = \"[\";\n    for (size_t k = 0; k < m.size(); ++k) {\n        if (k > 0) out += \", \";\n        out += jsonStrVec(m[k]);\n    }\n    out.push_back(']');\n    return out;\n}\nstring jsonCharGrid(const vector<vector<char>>& g) {\n    string out = \"[\";\n    for (size_t r = 0; r < g.size(); ++r) {\n        if (r > 0) out += \", \";\n        out += \"[\";\n        for (size_t c = 0; c < g[r].size(); ++c) {\n            if (c > 0) out += \", \";\n            out += jsonStr(string(1, g[r][c]));\n        }\n        out += \"]\";\n    }\n    out.push_back(']');\n    return out;\n}\nstring fmtDoubleTrim(double v) {\n    double r = round(v * 100000.0) / 100000.0;\n    if (fabs(r) < 1e-12) r = 0.0;\n    if (r == trunc(r)) return to_string(static_cast<long long>(r)) + \".0\";\n    ostringstream oss;\n    oss << fixed;\n    oss.precision(5);\n    oss << r;\n    string s = oss.str();\n    while (!s.empty() && s.back() == '0') s.pop_back();\n    if (!s.empty() && s.back() == '.') s.pop_back();\n    return s;\n}\nstring fmtDoubleFixed5(double v) {\n    if (fabs(v) < 1e-12) v = 0.0;\n    ostringstream oss;\n    oss << fixed;\n    oss.precision(5);\n    oss << v;\n    return oss.str();\n}\n}\n\nint main() {\n    string raw((istreambuf_iterator<char>(cin)), istreambuf_iterator<char>());\n    size_t idx = 0;\n    vector<vector<int>> p0 = _harness::parseIntMat(raw, idx);\n    int res = Solution().orangesRotting(p0);\n    cout << res << endl;\n    return 0;\n}\n"
         }
-      }
+      },
+      "hiddenCases": [
+        {
+          "input": "[[0]]",
+          "variables": [
+            {
+              "name": "grid",
+              "value": "[[0]]"
+            }
+          ],
+          "expectedOutput": "0"
+        },
+        {
+          "input": "[[1]]",
+          "variables": [
+            {
+              "name": "grid",
+              "value": "[[1]]"
+            }
+          ],
+          "expectedOutput": "-1"
+        },
+        {
+          "input": "[[2, 1, 1], [1, 1, 0], [0, 1, 1]]",
+          "variables": [
+            {
+              "name": "grid",
+              "value": "[[2, 1, 1], [1, 1, 0], [0, 1, 1]]"
+            }
+          ],
+          "expectedOutput": "4"
+        },
+        {
+          "input": "[[2, 1, 1], [0, 1, 1], [1, 0, 1]]",
+          "variables": [
+            {
+              "name": "grid",
+              "value": "[[2, 1, 1], [0, 1, 1], [1, 0, 1]]"
+            }
+          ],
+          "expectedOutput": "-1"
+        }
+      ]
     },
     {
       "slug": "pacific-atlantic-water-flow",
@@ -291,7 +501,49 @@
           "starterCode": "#include <algorithm>\n#include <cctype>\n#include <climits>\n#include <cstring>\n#include <deque>\n#include <functional>\n#include <iomanip>\n#include <list>\n#include <numeric>\n#include <cmath>\n#include <cstdint>\n#include <iostream>\n#include <iterator>\n#include <map>\n#include <queue>\n#include <set>\n#include <sstream>\n#include <stack>\n#include <string>\n#include <unordered_map>\n#include <unordered_set>\n#include <utility>\n#include <vector>\nusing namespace std;\n\nclass Solution {\npublic:\n    vector<vector<int>> pacificAtlantic(vector<vector<int>>& heights) {\n        \n    }\n};",
           "harnessCode": "\nnamespace _harness {\nvoid skipWs(const string& s, size_t& i) {\n    while (i < s.size() && isspace(static_cast<unsigned char>(s[i]))) ++i;\n}\nint parseInt(const string& s, size_t& i) {\n    skipWs(s, i);\n    bool neg = false;\n    if (i < s.size() && s[i] == '-') { neg = true; ++i; }\n    long long v = 0;\n    while (i < s.size() && isdigit(static_cast<unsigned char>(s[i]))) {\n        v = v * 10 + (s[i] - '0');\n        ++i;\n    }\n    return static_cast<int>(neg ? -v : v);\n}\ndouble parseDouble(const string& s, size_t& i) {\n    skipWs(s, i);\n    size_t start = i;\n    if (i < s.size() && (s[i] == '-' || s[i] == '+')) ++i;\n    while (i < s.size() && (isdigit(static_cast<unsigned char>(s[i])) || s[i] == '.' || s[i] == 'e' || s[i] == 'E' || s[i] == '+' || s[i] == '-')) {\n        if ((s[i] == '+' || s[i] == '-') && i > start && s[i - 1] != 'e' && s[i - 1] != 'E') break;\n        ++i;\n    }\n    return stod(s.substr(start, i - start));\n}\nstring parseStr(const string& s, size_t& i) {\n    skipWs(s, i);\n    string res;\n    if (i >= s.size() || s[i] != '\"') return res;\n    ++i;\n    while (i < s.size() && s[i] != '\"') {\n        if (s[i] == '\\\\' && i + 1 < s.size()) {\n            ++i;\n            char c = s[i];\n            if (c == 'n') res.push_back('\\n');\n            else if (c == 't') res.push_back('\\t');\n            else if (c == 'r') res.push_back('\\r');\n            else res.push_back(c);\n        } else {\n            res.push_back(s[i]);\n        }\n        ++i;\n    }\n    if (i < s.size() && s[i] == '\"') ++i;\n    return res;\n}\nvector<int> parseIntVec(const string& s, size_t& i) {\n    skipWs(s, i);\n    vector<int> res;\n    if (i < s.size() && s[i] == '[') ++i;\n    while (i < s.size()) {\n        skipWs(s, i);\n        if (i < s.size() && s[i] == ']') { ++i; break; }\n        res.push_back(parseInt(s, i));\n        skipWs(s, i);\n        if (i < s.size() && s[i] == ',') ++i;\n    }\n    return res;\n}\nvector<vector<int>> parseIntMat(const string& s, size_t& i) {\n    skipWs(s, i);\n    vector<vector<int>> res;\n    if (i < s.size() && s[i] == '[') ++i;\n    while (i < s.size()) {\n        skipWs(s, i);\n        if (i < s.size() && s[i] == ']') { ++i; break; }\n        res.push_back(parseIntVec(s, i));\n        skipWs(s, i);\n        if (i < s.size() && s[i] == ',') ++i;\n    }\n    return res;\n}\nvector<pair<bool, int>> parseNullableIntVec(const string& s, size_t& i) {\n    skipWs(s, i);\n    vector<pair<bool, int>> res;\n    if (i < s.size() && s[i] == '[') ++i;\n    while (i < s.size()) {\n        skipWs(s, i);\n        if (i < s.size() && s[i] == ']') { ++i; break; }\n        if (s.compare(i, 4, \"null\") == 0) {\n            i += 4;\n            res.push_back({false, 0});\n        } else {\n            res.push_back({true, parseInt(s, i)});\n        }\n        skipWs(s, i);\n        if (i < s.size() && s[i] == ',') ++i;\n    }\n    return res;\n}\nvector<string> parseStrVec(const string& s, size_t& i) {\n    skipWs(s, i);\n    vector<string> res;\n    if (i < s.size() && s[i] == '[') ++i;\n    while (i < s.size()) {\n        skipWs(s, i);\n        if (i < s.size() && s[i] == ']') { ++i; break; }\n        res.push_back(parseStr(s, i));\n        skipWs(s, i);\n        if (i < s.size() && s[i] == ',') ++i;\n    }\n    return res;\n}\nvector<vector<string>> parseStrMat(const string& s, size_t& i) {\n    skipWs(s, i);\n    vector<vector<string>> res;\n    if (i < s.size() && s[i] == '[') ++i;\n    while (i < s.size()) {\n        skipWs(s, i);\n        if (i < s.size() && s[i] == ']') { ++i; break; }\n        res.push_back(parseStrVec(s, i));\n        skipWs(s, i);\n        if (i < s.size() && s[i] == ',') ++i;\n    }\n    return res;\n}\nvector<char> parseCharVec(const string& s, size_t& i) {\n    vector<string> vs = parseStrVec(s, i);\n    vector<char> out;\n    out.reserve(vs.size());\n    for (const auto& cell : vs) out.push_back(cell.empty() ? '\\0' : cell[0]);\n    return out;\n}\nvector<vector<char>> parseCharGrid(const string& s, size_t& i) {\n    skipWs(s, i);\n    vector<vector<char>> grid;\n    if (i < s.size() && s[i] == '[') ++i;\n    while (i < s.size()) {\n        skipWs(s, i);\n        if (i < s.size() && s[i] == ']') { ++i; break; }\n        grid.push_back(parseCharVec(s, i));\n        skipWs(s, i);\n        if (i < s.size() && s[i] == ',') ++i;\n    }\n    return grid;\n}\nstruct JVal {\n    enum Kind { JNULL, JBOOL, JINT, JSTR, JARR } kind = JNULL;\n    bool bval = false;\n    int ival = 0;\n    string sval;\n    vector<JVal> arr;\n};\nJVal parseAny(const string& s, size_t& i) {\n    skipWs(s, i);\n    JVal v;\n    if (i >= s.size()) return v;\n    if (s[i] == '\"') { v.kind = JVal::JSTR; v.sval = parseStr(s, i); return v; }\n    if (s[i] == '[') {\n        v.kind = JVal::JARR;\n        ++i;\n        while (i < s.size()) {\n            skipWs(s, i);\n            if (i < s.size() && s[i] == ']') { ++i; break; }\n            v.arr.push_back(parseAny(s, i));\n            skipWs(s, i);\n            if (i < s.size() && s[i] == ',') ++i;\n        }\n        return v;\n    }\n    if (s.compare(i, 4, \"null\") == 0) { i += 4; v.kind = JVal::JNULL; return v; }\n    if (s.compare(i, 4, \"true\") == 0) { i += 4; v.kind = JVal::JBOOL; v.bval = true; return v; }\n    if (s.compare(i, 5, \"false\") == 0) { i += 5; v.kind = JVal::JBOOL; v.bval = false; return v; }\n    v.kind = JVal::JINT;\n    v.ival = parseInt(s, i);\n    return v;\n}\nstring jsonStr(const string& v) {\n    string out = \"\\\"\";\n    for (char c : v) {\n        if (c == '\\\\') out += \"\\\\\\\\\";\n        else if (c == '\"') out += \"\\\\\\\"\";\n        else if (c == '\\n') out += \"\\\\n\";\n        else if (c == '\\r') out += \"\\\\r\";\n        else if (c == '\\t') out += \"\\\\t\";\n        else out.push_back(c);\n    }\n    out.push_back('\"');\n    return out;\n}\nstring jsonIntVec(const vector<int>& v) {\n    string out = \"[\";\n    for (size_t k = 0; k < v.size(); ++k) {\n        if (k > 0) out += \", \";\n        out += to_string(v[k]);\n    }\n    out.push_back(']');\n    return out;\n}\nstring jsonIntMat(const vector<vector<int>>& m) {\n    string out = \"[\";\n    for (size_t k = 0; k < m.size(); ++k) {\n        if (k > 0) out += \", \";\n        out += jsonIntVec(m[k]);\n    }\n    out.push_back(']');\n    return out;\n}\nstring jsonStrVec(const vector<string>& v) {\n    string out = \"[\";\n    for (size_t k = 0; k < v.size(); ++k) {\n        if (k > 0) out += \", \";\n        out += jsonStr(v[k]);\n    }\n    out.push_back(']');\n    return out;\n}\nstring jsonStrMat(const vector<vector<string>>& m) {\n    string out = \"[\";\n    for (size_t k = 0; k < m.size(); ++k) {\n        if (k > 0) out += \", \";\n        out += jsonStrVec(m[k]);\n    }\n    out.push_back(']');\n    return out;\n}\nstring jsonCharGrid(const vector<vector<char>>& g) {\n    string out = \"[\";\n    for (size_t r = 0; r < g.size(); ++r) {\n        if (r > 0) out += \", \";\n        out += \"[\";\n        for (size_t c = 0; c < g[r].size(); ++c) {\n            if (c > 0) out += \", \";\n            out += jsonStr(string(1, g[r][c]));\n        }\n        out += \"]\";\n    }\n    out.push_back(']');\n    return out;\n}\nstring fmtDoubleTrim(double v) {\n    double r = round(v * 100000.0) / 100000.0;\n    if (fabs(r) < 1e-12) r = 0.0;\n    if (r == trunc(r)) return to_string(static_cast<long long>(r)) + \".0\";\n    ostringstream oss;\n    oss << fixed;\n    oss.precision(5);\n    oss << r;\n    string s = oss.str();\n    while (!s.empty() && s.back() == '0') s.pop_back();\n    if (!s.empty() && s.back() == '.') s.pop_back();\n    return s;\n}\nstring fmtDoubleFixed5(double v) {\n    if (fabs(v) < 1e-12) v = 0.0;\n    ostringstream oss;\n    oss << fixed;\n    oss.precision(5);\n    oss << v;\n    return oss.str();\n}\n}\n\nint main() {\n    string raw((istreambuf_iterator<char>(cin)), istreambuf_iterator<char>());\n    size_t idx = 0;\n    vector<vector<int>> p0 = _harness::parseIntMat(raw, idx);\n    vector<vector<int>> res = Solution().pacificAtlantic(p0);\n    sort(res.begin(), res.end());\n    cout << _harness::jsonIntMat(res) << endl;\n    return 0;\n}\n"
         }
-      }
+      },
+      "hiddenCases": [
+        {
+          "input": "[[5]]",
+          "variables": [
+            {
+              "name": "heights",
+              "value": "[[5]]"
+            }
+          ],
+          "expectedOutput": "[[0, 0]]"
+        },
+        {
+          "input": "[[1, 2, 3], [8, 9, 4], [7, 6, 5]]",
+          "variables": [
+            {
+              "name": "heights",
+              "value": "[[1, 2, 3], [8, 9, 4], [7, 6, 5]]"
+            }
+          ],
+          "expectedOutput": "[[0, 2], [1, 0], [1, 1], [1, 2], [2, 0], [2, 1], [2, 2]]"
+        },
+        {
+          "input": "[[1, 2, 2, 3, 5], [3, 2, 3, 4, 4], [2, 4, 5, 3, 1], [6, 7, 1, 4, 5], [5, 1, 1, 2, 4]]",
+          "variables": [
+            {
+              "name": "heights",
+              "value": "[[1, 2, 2, 3, 5], [3, 2, 3, 4, 4], [2, 4, 5, 3, 1], [6, 7, 1, 4, 5], [5, 1, 1, 2, 4]]"
+            }
+          ],
+          "expectedOutput": "[[0, 4], [1, 3], [1, 4], [2, 2], [3, 0], [3, 1], [4, 0]]"
+        },
+        {
+          "input": "[[10, 10, 10], [10, 1, 10], [10, 10, 10]]",
+          "variables": [
+            {
+              "name": "heights",
+              "value": "[[10, 10, 10], [10, 1, 10], [10, 10, 10]]"
+            }
+          ],
+          "expectedOutput": "[[0, 0], [0, 1], [0, 2], [1, 0], [1, 2], [2, 0], [2, 1], [2, 2]]"
+        }
+      ]
     },
     {
       "slug": "surrounded-regions",
@@ -341,7 +593,49 @@
           "starterCode": "#include <algorithm>\n#include <cctype>\n#include <climits>\n#include <cstring>\n#include <deque>\n#include <functional>\n#include <iomanip>\n#include <list>\n#include <numeric>\n#include <cmath>\n#include <cstdint>\n#include <iostream>\n#include <iterator>\n#include <map>\n#include <queue>\n#include <set>\n#include <sstream>\n#include <stack>\n#include <string>\n#include <unordered_map>\n#include <unordered_set>\n#include <utility>\n#include <vector>\nusing namespace std;\n\nclass Solution {\npublic:\n    void solve(vector<vector<char>>& board) {\n        \n    }\n};",
           "harnessCode": "\nnamespace _harness {\nvoid skipWs(const string& s, size_t& i) {\n    while (i < s.size() && isspace(static_cast<unsigned char>(s[i]))) ++i;\n}\nint parseInt(const string& s, size_t& i) {\n    skipWs(s, i);\n    bool neg = false;\n    if (i < s.size() && s[i] == '-') { neg = true; ++i; }\n    long long v = 0;\n    while (i < s.size() && isdigit(static_cast<unsigned char>(s[i]))) {\n        v = v * 10 + (s[i] - '0');\n        ++i;\n    }\n    return static_cast<int>(neg ? -v : v);\n}\ndouble parseDouble(const string& s, size_t& i) {\n    skipWs(s, i);\n    size_t start = i;\n    if (i < s.size() && (s[i] == '-' || s[i] == '+')) ++i;\n    while (i < s.size() && (isdigit(static_cast<unsigned char>(s[i])) || s[i] == '.' || s[i] == 'e' || s[i] == 'E' || s[i] == '+' || s[i] == '-')) {\n        if ((s[i] == '+' || s[i] == '-') && i > start && s[i - 1] != 'e' && s[i - 1] != 'E') break;\n        ++i;\n    }\n    return stod(s.substr(start, i - start));\n}\nstring parseStr(const string& s, size_t& i) {\n    skipWs(s, i);\n    string res;\n    if (i >= s.size() || s[i] != '\"') return res;\n    ++i;\n    while (i < s.size() && s[i] != '\"') {\n        if (s[i] == '\\\\' && i + 1 < s.size()) {\n            ++i;\n            char c = s[i];\n            if (c == 'n') res.push_back('\\n');\n            else if (c == 't') res.push_back('\\t');\n            else if (c == 'r') res.push_back('\\r');\n            else res.push_back(c);\n        } else {\n            res.push_back(s[i]);\n        }\n        ++i;\n    }\n    if (i < s.size() && s[i] == '\"') ++i;\n    return res;\n}\nvector<int> parseIntVec(const string& s, size_t& i) {\n    skipWs(s, i);\n    vector<int> res;\n    if (i < s.size() && s[i] == '[') ++i;\n    while (i < s.size()) {\n        skipWs(s, i);\n        if (i < s.size() && s[i] == ']') { ++i; break; }\n        res.push_back(parseInt(s, i));\n        skipWs(s, i);\n        if (i < s.size() && s[i] == ',') ++i;\n    }\n    return res;\n}\nvector<vector<int>> parseIntMat(const string& s, size_t& i) {\n    skipWs(s, i);\n    vector<vector<int>> res;\n    if (i < s.size() && s[i] == '[') ++i;\n    while (i < s.size()) {\n        skipWs(s, i);\n        if (i < s.size() && s[i] == ']') { ++i; break; }\n        res.push_back(parseIntVec(s, i));\n        skipWs(s, i);\n        if (i < s.size() && s[i] == ',') ++i;\n    }\n    return res;\n}\nvector<pair<bool, int>> parseNullableIntVec(const string& s, size_t& i) {\n    skipWs(s, i);\n    vector<pair<bool, int>> res;\n    if (i < s.size() && s[i] == '[') ++i;\n    while (i < s.size()) {\n        skipWs(s, i);\n        if (i < s.size() && s[i] == ']') { ++i; break; }\n        if (s.compare(i, 4, \"null\") == 0) {\n            i += 4;\n            res.push_back({false, 0});\n        } else {\n            res.push_back({true, parseInt(s, i)});\n        }\n        skipWs(s, i);\n        if (i < s.size() && s[i] == ',') ++i;\n    }\n    return res;\n}\nvector<string> parseStrVec(const string& s, size_t& i) {\n    skipWs(s, i);\n    vector<string> res;\n    if (i < s.size() && s[i] == '[') ++i;\n    while (i < s.size()) {\n        skipWs(s, i);\n        if (i < s.size() && s[i] == ']') { ++i; break; }\n        res.push_back(parseStr(s, i));\n        skipWs(s, i);\n        if (i < s.size() && s[i] == ',') ++i;\n    }\n    return res;\n}\nvector<vector<string>> parseStrMat(const string& s, size_t& i) {\n    skipWs(s, i);\n    vector<vector<string>> res;\n    if (i < s.size() && s[i] == '[') ++i;\n    while (i < s.size()) {\n        skipWs(s, i);\n        if (i < s.size() && s[i] == ']') { ++i; break; }\n        res.push_back(parseStrVec(s, i));\n        skipWs(s, i);\n        if (i < s.size() && s[i] == ',') ++i;\n    }\n    return res;\n}\nvector<char> parseCharVec(const string& s, size_t& i) {\n    vector<string> vs = parseStrVec(s, i);\n    vector<char> out;\n    out.reserve(vs.size());\n    for (const auto& cell : vs) out.push_back(cell.empty() ? '\\0' : cell[0]);\n    return out;\n}\nvector<vector<char>> parseCharGrid(const string& s, size_t& i) {\n    skipWs(s, i);\n    vector<vector<char>> grid;\n    if (i < s.size() && s[i] == '[') ++i;\n    while (i < s.size()) {\n        skipWs(s, i);\n        if (i < s.size() && s[i] == ']') { ++i; break; }\n        grid.push_back(parseCharVec(s, i));\n        skipWs(s, i);\n        if (i < s.size() && s[i] == ',') ++i;\n    }\n    return grid;\n}\nstruct JVal {\n    enum Kind { JNULL, JBOOL, JINT, JSTR, JARR } kind = JNULL;\n    bool bval = false;\n    int ival = 0;\n    string sval;\n    vector<JVal> arr;\n};\nJVal parseAny(const string& s, size_t& i) {\n    skipWs(s, i);\n    JVal v;\n    if (i >= s.size()) return v;\n    if (s[i] == '\"') { v.kind = JVal::JSTR; v.sval = parseStr(s, i); return v; }\n    if (s[i] == '[') {\n        v.kind = JVal::JARR;\n        ++i;\n        while (i < s.size()) {\n            skipWs(s, i);\n            if (i < s.size() && s[i] == ']') { ++i; break; }\n            v.arr.push_back(parseAny(s, i));\n            skipWs(s, i);\n            if (i < s.size() && s[i] == ',') ++i;\n        }\n        return v;\n    }\n    if (s.compare(i, 4, \"null\") == 0) { i += 4; v.kind = JVal::JNULL; return v; }\n    if (s.compare(i, 4, \"true\") == 0) { i += 4; v.kind = JVal::JBOOL; v.bval = true; return v; }\n    if (s.compare(i, 5, \"false\") == 0) { i += 5; v.kind = JVal::JBOOL; v.bval = false; return v; }\n    v.kind = JVal::JINT;\n    v.ival = parseInt(s, i);\n    return v;\n}\nstring jsonStr(const string& v) {\n    string out = \"\\\"\";\n    for (char c : v) {\n        if (c == '\\\\') out += \"\\\\\\\\\";\n        else if (c == '\"') out += \"\\\\\\\"\";\n        else if (c == '\\n') out += \"\\\\n\";\n        else if (c == '\\r') out += \"\\\\r\";\n        else if (c == '\\t') out += \"\\\\t\";\n        else out.push_back(c);\n    }\n    out.push_back('\"');\n    return out;\n}\nstring jsonIntVec(const vector<int>& v) {\n    string out = \"[\";\n    for (size_t k = 0; k < v.size(); ++k) {\n        if (k > 0) out += \", \";\n        out += to_string(v[k]);\n    }\n    out.push_back(']');\n    return out;\n}\nstring jsonIntMat(const vector<vector<int>>& m) {\n    string out = \"[\";\n    for (size_t k = 0; k < m.size(); ++k) {\n        if (k > 0) out += \", \";\n        out += jsonIntVec(m[k]);\n    }\n    out.push_back(']');\n    return out;\n}\nstring jsonStrVec(const vector<string>& v) {\n    string out = \"[\";\n    for (size_t k = 0; k < v.size(); ++k) {\n        if (k > 0) out += \", \";\n        out += jsonStr(v[k]);\n    }\n    out.push_back(']');\n    return out;\n}\nstring jsonStrMat(const vector<vector<string>>& m) {\n    string out = \"[\";\n    for (size_t k = 0; k < m.size(); ++k) {\n        if (k > 0) out += \", \";\n        out += jsonStrVec(m[k]);\n    }\n    out.push_back(']');\n    return out;\n}\nstring jsonCharGrid(const vector<vector<char>>& g) {\n    string out = \"[\";\n    for (size_t r = 0; r < g.size(); ++r) {\n        if (r > 0) out += \", \";\n        out += \"[\";\n        for (size_t c = 0; c < g[r].size(); ++c) {\n            if (c > 0) out += \", \";\n            out += jsonStr(string(1, g[r][c]));\n        }\n        out += \"]\";\n    }\n    out.push_back(']');\n    return out;\n}\nstring fmtDoubleTrim(double v) {\n    double r = round(v * 100000.0) / 100000.0;\n    if (fabs(r) < 1e-12) r = 0.0;\n    if (r == trunc(r)) return to_string(static_cast<long long>(r)) + \".0\";\n    ostringstream oss;\n    oss << fixed;\n    oss.precision(5);\n    oss << r;\n    string s = oss.str();\n    while (!s.empty() && s.back() == '0') s.pop_back();\n    if (!s.empty() && s.back() == '.') s.pop_back();\n    return s;\n}\nstring fmtDoubleFixed5(double v) {\n    if (fabs(v) < 1e-12) v = 0.0;\n    ostringstream oss;\n    oss << fixed;\n    oss.precision(5);\n    oss << v;\n    return oss.str();\n}\n}\n\nint main() {\n    string raw((istreambuf_iterator<char>(cin)), istreambuf_iterator<char>());\n    size_t idx = 0;\n    vector<vector<char>> p0 = _harness::parseCharGrid(raw, idx);\n    Solution().solve(p0);\n    cout << _harness::jsonCharGrid(p0) << endl;\n    return 0;\n}\n"
         }
-      }
+      },
+      "hiddenCases": [
+        {
+          "input": "[[\"O\"]]",
+          "variables": [
+            {
+              "name": "board",
+              "value": "[[\"O\"]]"
+            }
+          ],
+          "expectedOutput": "[[\"O\"]]"
+        },
+        {
+          "input": "[[\"X\", \"X\", \"X\"], [\"X\", \"O\", \"X\"], [\"X\", \"X\", \"X\"]]",
+          "variables": [
+            {
+              "name": "board",
+              "value": "[[\"X\", \"X\", \"X\"], [\"X\", \"O\", \"X\"], [\"X\", \"X\", \"X\"]]"
+            }
+          ],
+          "expectedOutput": "[[\"X\", \"X\", \"X\"], [\"X\", \"X\", \"X\"], [\"X\", \"X\", \"X\"]]"
+        },
+        {
+          "input": "[[\"X\", \"O\", \"X\"], [\"O\", \"O\", \"O\"], [\"X\", \"O\", \"X\"]]",
+          "variables": [
+            {
+              "name": "board",
+              "value": "[[\"X\", \"O\", \"X\"], [\"O\", \"O\", \"O\"], [\"X\", \"O\", \"X\"]]"
+            }
+          ],
+          "expectedOutput": "[[\"X\", \"O\", \"X\"], [\"O\", \"O\", \"O\"], [\"X\", \"O\", \"X\"]]"
+        },
+        {
+          "input": "[[\"X\", \"X\", \"X\", \"X\"], [\"X\", \"O\", \"O\", \"X\"], [\"X\", \"O\", \"X\", \"X\"], [\"X\", \"X\", \"O\", \"X\"]]",
+          "variables": [
+            {
+              "name": "board",
+              "value": "[[\"X\", \"X\", \"X\", \"X\"], [\"X\", \"O\", \"O\", \"X\"], [\"X\", \"O\", \"X\", \"X\"], [\"X\", \"X\", \"O\", \"X\"]]"
+            }
+          ],
+          "expectedOutput": "[[\"X\", \"X\", \"X\", \"X\"], [\"X\", \"X\", \"X\", \"X\"], [\"X\", \"X\", \"X\", \"X\"], [\"X\", \"X\", \"O\", \"X\"]]"
+        }
+      ]
     },
     {
       "slug": "course-schedule",
@@ -391,7 +685,65 @@
           "starterCode": "#include <algorithm>\n#include <cctype>\n#include <climits>\n#include <cstring>\n#include <deque>\n#include <functional>\n#include <iomanip>\n#include <list>\n#include <numeric>\n#include <cmath>\n#include <cstdint>\n#include <iostream>\n#include <iterator>\n#include <map>\n#include <queue>\n#include <set>\n#include <sstream>\n#include <stack>\n#include <string>\n#include <unordered_map>\n#include <unordered_set>\n#include <utility>\n#include <vector>\nusing namespace std;\n\nclass Solution {\npublic:\n    bool canFinish(int numCourses, vector<vector<int>>& prerequisites) {\n        \n    }\n};",
           "harnessCode": "\nnamespace _harness {\nvoid skipWs(const string& s, size_t& i) {\n    while (i < s.size() && isspace(static_cast<unsigned char>(s[i]))) ++i;\n}\nint parseInt(const string& s, size_t& i) {\n    skipWs(s, i);\n    bool neg = false;\n    if (i < s.size() && s[i] == '-') { neg = true; ++i; }\n    long long v = 0;\n    while (i < s.size() && isdigit(static_cast<unsigned char>(s[i]))) {\n        v = v * 10 + (s[i] - '0');\n        ++i;\n    }\n    return static_cast<int>(neg ? -v : v);\n}\ndouble parseDouble(const string& s, size_t& i) {\n    skipWs(s, i);\n    size_t start = i;\n    if (i < s.size() && (s[i] == '-' || s[i] == '+')) ++i;\n    while (i < s.size() && (isdigit(static_cast<unsigned char>(s[i])) || s[i] == '.' || s[i] == 'e' || s[i] == 'E' || s[i] == '+' || s[i] == '-')) {\n        if ((s[i] == '+' || s[i] == '-') && i > start && s[i - 1] != 'e' && s[i - 1] != 'E') break;\n        ++i;\n    }\n    return stod(s.substr(start, i - start));\n}\nstring parseStr(const string& s, size_t& i) {\n    skipWs(s, i);\n    string res;\n    if (i >= s.size() || s[i] != '\"') return res;\n    ++i;\n    while (i < s.size() && s[i] != '\"') {\n        if (s[i] == '\\\\' && i + 1 < s.size()) {\n            ++i;\n            char c = s[i];\n            if (c == 'n') res.push_back('\\n');\n            else if (c == 't') res.push_back('\\t');\n            else if (c == 'r') res.push_back('\\r');\n            else res.push_back(c);\n        } else {\n            res.push_back(s[i]);\n        }\n        ++i;\n    }\n    if (i < s.size() && s[i] == '\"') ++i;\n    return res;\n}\nvector<int> parseIntVec(const string& s, size_t& i) {\n    skipWs(s, i);\n    vector<int> res;\n    if (i < s.size() && s[i] == '[') ++i;\n    while (i < s.size()) {\n        skipWs(s, i);\n        if (i < s.size() && s[i] == ']') { ++i; break; }\n        res.push_back(parseInt(s, i));\n        skipWs(s, i);\n        if (i < s.size() && s[i] == ',') ++i;\n    }\n    return res;\n}\nvector<vector<int>> parseIntMat(const string& s, size_t& i) {\n    skipWs(s, i);\n    vector<vector<int>> res;\n    if (i < s.size() && s[i] == '[') ++i;\n    while (i < s.size()) {\n        skipWs(s, i);\n        if (i < s.size() && s[i] == ']') { ++i; break; }\n        res.push_back(parseIntVec(s, i));\n        skipWs(s, i);\n        if (i < s.size() && s[i] == ',') ++i;\n    }\n    return res;\n}\nvector<pair<bool, int>> parseNullableIntVec(const string& s, size_t& i) {\n    skipWs(s, i);\n    vector<pair<bool, int>> res;\n    if (i < s.size() && s[i] == '[') ++i;\n    while (i < s.size()) {\n        skipWs(s, i);\n        if (i < s.size() && s[i] == ']') { ++i; break; }\n        if (s.compare(i, 4, \"null\") == 0) {\n            i += 4;\n            res.push_back({false, 0});\n        } else {\n            res.push_back({true, parseInt(s, i)});\n        }\n        skipWs(s, i);\n        if (i < s.size() && s[i] == ',') ++i;\n    }\n    return res;\n}\nvector<string> parseStrVec(const string& s, size_t& i) {\n    skipWs(s, i);\n    vector<string> res;\n    if (i < s.size() && s[i] == '[') ++i;\n    while (i < s.size()) {\n        skipWs(s, i);\n        if (i < s.size() && s[i] == ']') { ++i; break; }\n        res.push_back(parseStr(s, i));\n        skipWs(s, i);\n        if (i < s.size() && s[i] == ',') ++i;\n    }\n    return res;\n}\nvector<vector<string>> parseStrMat(const string& s, size_t& i) {\n    skipWs(s, i);\n    vector<vector<string>> res;\n    if (i < s.size() && s[i] == '[') ++i;\n    while (i < s.size()) {\n        skipWs(s, i);\n        if (i < s.size() && s[i] == ']') { ++i; break; }\n        res.push_back(parseStrVec(s, i));\n        skipWs(s, i);\n        if (i < s.size() && s[i] == ',') ++i;\n    }\n    return res;\n}\nvector<char> parseCharVec(const string& s, size_t& i) {\n    vector<string> vs = parseStrVec(s, i);\n    vector<char> out;\n    out.reserve(vs.size());\n    for (const auto& cell : vs) out.push_back(cell.empty() ? '\\0' : cell[0]);\n    return out;\n}\nvector<vector<char>> parseCharGrid(const string& s, size_t& i) {\n    skipWs(s, i);\n    vector<vector<char>> grid;\n    if (i < s.size() && s[i] == '[') ++i;\n    while (i < s.size()) {\n        skipWs(s, i);\n        if (i < s.size() && s[i] == ']') { ++i; break; }\n        grid.push_back(parseCharVec(s, i));\n        skipWs(s, i);\n        if (i < s.size() && s[i] == ',') ++i;\n    }\n    return grid;\n}\nstruct JVal {\n    enum Kind { JNULL, JBOOL, JINT, JSTR, JARR } kind = JNULL;\n    bool bval = false;\n    int ival = 0;\n    string sval;\n    vector<JVal> arr;\n};\nJVal parseAny(const string& s, size_t& i) {\n    skipWs(s, i);\n    JVal v;\n    if (i >= s.size()) return v;\n    if (s[i] == '\"') { v.kind = JVal::JSTR; v.sval = parseStr(s, i); return v; }\n    if (s[i] == '[') {\n        v.kind = JVal::JARR;\n        ++i;\n        while (i < s.size()) {\n            skipWs(s, i);\n            if (i < s.size() && s[i] == ']') { ++i; break; }\n            v.arr.push_back(parseAny(s, i));\n            skipWs(s, i);\n            if (i < s.size() && s[i] == ',') ++i;\n        }\n        return v;\n    }\n    if (s.compare(i, 4, \"null\") == 0) { i += 4; v.kind = JVal::JNULL; return v; }\n    if (s.compare(i, 4, \"true\") == 0) { i += 4; v.kind = JVal::JBOOL; v.bval = true; return v; }\n    if (s.compare(i, 5, \"false\") == 0) { i += 5; v.kind = JVal::JBOOL; v.bval = false; return v; }\n    v.kind = JVal::JINT;\n    v.ival = parseInt(s, i);\n    return v;\n}\nstring jsonStr(const string& v) {\n    string out = \"\\\"\";\n    for (char c : v) {\n        if (c == '\\\\') out += \"\\\\\\\\\";\n        else if (c == '\"') out += \"\\\\\\\"\";\n        else if (c == '\\n') out += \"\\\\n\";\n        else if (c == '\\r') out += \"\\\\r\";\n        else if (c == '\\t') out += \"\\\\t\";\n        else out.push_back(c);\n    }\n    out.push_back('\"');\n    return out;\n}\nstring jsonIntVec(const vector<int>& v) {\n    string out = \"[\";\n    for (size_t k = 0; k < v.size(); ++k) {\n        if (k > 0) out += \", \";\n        out += to_string(v[k]);\n    }\n    out.push_back(']');\n    return out;\n}\nstring jsonIntMat(const vector<vector<int>>& m) {\n    string out = \"[\";\n    for (size_t k = 0; k < m.size(); ++k) {\n        if (k > 0) out += \", \";\n        out += jsonIntVec(m[k]);\n    }\n    out.push_back(']');\n    return out;\n}\nstring jsonStrVec(const vector<string>& v) {\n    string out = \"[\";\n    for (size_t k = 0; k < v.size(); ++k) {\n        if (k > 0) out += \", \";\n        out += jsonStr(v[k]);\n    }\n    out.push_back(']');\n    return out;\n}\nstring jsonStrMat(const vector<vector<string>>& m) {\n    string out = \"[\";\n    for (size_t k = 0; k < m.size(); ++k) {\n        if (k > 0) out += \", \";\n        out += jsonStrVec(m[k]);\n    }\n    out.push_back(']');\n    return out;\n}\nstring jsonCharGrid(const vector<vector<char>>& g) {\n    string out = \"[\";\n    for (size_t r = 0; r < g.size(); ++r) {\n        if (r > 0) out += \", \";\n        out += \"[\";\n        for (size_t c = 0; c < g[r].size(); ++c) {\n            if (c > 0) out += \", \";\n            out += jsonStr(string(1, g[r][c]));\n        }\n        out += \"]\";\n    }\n    out.push_back(']');\n    return out;\n}\nstring fmtDoubleTrim(double v) {\n    double r = round(v * 100000.0) / 100000.0;\n    if (fabs(r) < 1e-12) r = 0.0;\n    if (r == trunc(r)) return to_string(static_cast<long long>(r)) + \".0\";\n    ostringstream oss;\n    oss << fixed;\n    oss.precision(5);\n    oss << r;\n    string s = oss.str();\n    while (!s.empty() && s.back() == '0') s.pop_back();\n    if (!s.empty() && s.back() == '.') s.pop_back();\n    return s;\n}\nstring fmtDoubleFixed5(double v) {\n    if (fabs(v) < 1e-12) v = 0.0;\n    ostringstream oss;\n    oss << fixed;\n    oss.precision(5);\n    oss << v;\n    return oss.str();\n}\n}\n\nint main() {\n    string raw((istreambuf_iterator<char>(cin)), istreambuf_iterator<char>());\n    size_t idx = 0;\n    int p0 = _harness::parseInt(raw, idx);\n    vector<vector<int>> p1 = _harness::parseIntMat(raw, idx);\n    bool res = Solution().canFinish(p0, p1);\n    cout << (res ? \"true\" : \"false\") << endl;\n    return 0;\n}\n"
         }
-      }
+      },
+      "hiddenCases": [
+        {
+          "input": "1\n[]",
+          "variables": [
+            {
+              "name": "numCourses",
+              "value": "1"
+            },
+            {
+              "name": "prerequisites",
+              "value": "[]"
+            }
+          ],
+          "expectedOutput": "true"
+        },
+        {
+          "input": "3\n[[0, 1], [1, 2], [2, 0]]",
+          "variables": [
+            {
+              "name": "numCourses",
+              "value": "3"
+            },
+            {
+              "name": "prerequisites",
+              "value": "[[0, 1], [1, 2], [2, 0]]"
+            }
+          ],
+          "expectedOutput": "false"
+        },
+        {
+          "input": "4\n[[1, 0], [2, 0], [3, 1], [3, 2]]",
+          "variables": [
+            {
+              "name": "numCourses",
+              "value": "4"
+            },
+            {
+              "name": "prerequisites",
+              "value": "[[1, 0], [2, 0], [3, 1], [3, 2]]"
+            }
+          ],
+          "expectedOutput": "true"
+        },
+        {
+          "input": "4\n[[1, 0], [2, 1], [3, 2], [1, 3]]",
+          "variables": [
+            {
+              "name": "numCourses",
+              "value": "4"
+            },
+            {
+              "name": "prerequisites",
+              "value": "[[1, 0], [2, 1], [3, 2], [1, 3]]"
+            }
+          ],
+          "expectedOutput": "false"
+        }
+      ]
     },
     {
       "slug": "course-schedule-ii",
@@ -441,7 +793,65 @@
           "starterCode": "#include <algorithm>\n#include <cctype>\n#include <climits>\n#include <cstring>\n#include <deque>\n#include <functional>\n#include <iomanip>\n#include <list>\n#include <numeric>\n#include <cmath>\n#include <cstdint>\n#include <iostream>\n#include <iterator>\n#include <map>\n#include <queue>\n#include <set>\n#include <sstream>\n#include <stack>\n#include <string>\n#include <unordered_map>\n#include <unordered_set>\n#include <utility>\n#include <vector>\nusing namespace std;\n\nclass Solution {\npublic:\n    vector<int> findOrder(int numCourses, vector<vector<int>>& prerequisites) {\n        \n    }\n};",
           "harnessCode": "\nnamespace _harness {\nvoid skipWs(const string& s, size_t& i) {\n    while (i < s.size() && isspace(static_cast<unsigned char>(s[i]))) ++i;\n}\nint parseInt(const string& s, size_t& i) {\n    skipWs(s, i);\n    bool neg = false;\n    if (i < s.size() && s[i] == '-') { neg = true; ++i; }\n    long long v = 0;\n    while (i < s.size() && isdigit(static_cast<unsigned char>(s[i]))) {\n        v = v * 10 + (s[i] - '0');\n        ++i;\n    }\n    return static_cast<int>(neg ? -v : v);\n}\ndouble parseDouble(const string& s, size_t& i) {\n    skipWs(s, i);\n    size_t start = i;\n    if (i < s.size() && (s[i] == '-' || s[i] == '+')) ++i;\n    while (i < s.size() && (isdigit(static_cast<unsigned char>(s[i])) || s[i] == '.' || s[i] == 'e' || s[i] == 'E' || s[i] == '+' || s[i] == '-')) {\n        if ((s[i] == '+' || s[i] == '-') && i > start && s[i - 1] != 'e' && s[i - 1] != 'E') break;\n        ++i;\n    }\n    return stod(s.substr(start, i - start));\n}\nstring parseStr(const string& s, size_t& i) {\n    skipWs(s, i);\n    string res;\n    if (i >= s.size() || s[i] != '\"') return res;\n    ++i;\n    while (i < s.size() && s[i] != '\"') {\n        if (s[i] == '\\\\' && i + 1 < s.size()) {\n            ++i;\n            char c = s[i];\n            if (c == 'n') res.push_back('\\n');\n            else if (c == 't') res.push_back('\\t');\n            else if (c == 'r') res.push_back('\\r');\n            else res.push_back(c);\n        } else {\n            res.push_back(s[i]);\n        }\n        ++i;\n    }\n    if (i < s.size() && s[i] == '\"') ++i;\n    return res;\n}\nvector<int> parseIntVec(const string& s, size_t& i) {\n    skipWs(s, i);\n    vector<int> res;\n    if (i < s.size() && s[i] == '[') ++i;\n    while (i < s.size()) {\n        skipWs(s, i);\n        if (i < s.size() && s[i] == ']') { ++i; break; }\n        res.push_back(parseInt(s, i));\n        skipWs(s, i);\n        if (i < s.size() && s[i] == ',') ++i;\n    }\n    return res;\n}\nvector<vector<int>> parseIntMat(const string& s, size_t& i) {\n    skipWs(s, i);\n    vector<vector<int>> res;\n    if (i < s.size() && s[i] == '[') ++i;\n    while (i < s.size()) {\n        skipWs(s, i);\n        if (i < s.size() && s[i] == ']') { ++i; break; }\n        res.push_back(parseIntVec(s, i));\n        skipWs(s, i);\n        if (i < s.size() && s[i] == ',') ++i;\n    }\n    return res;\n}\nvector<pair<bool, int>> parseNullableIntVec(const string& s, size_t& i) {\n    skipWs(s, i);\n    vector<pair<bool, int>> res;\n    if (i < s.size() && s[i] == '[') ++i;\n    while (i < s.size()) {\n        skipWs(s, i);\n        if (i < s.size() && s[i] == ']') { ++i; break; }\n        if (s.compare(i, 4, \"null\") == 0) {\n            i += 4;\n            res.push_back({false, 0});\n        } else {\n            res.push_back({true, parseInt(s, i)});\n        }\n        skipWs(s, i);\n        if (i < s.size() && s[i] == ',') ++i;\n    }\n    return res;\n}\nvector<string> parseStrVec(const string& s, size_t& i) {\n    skipWs(s, i);\n    vector<string> res;\n    if (i < s.size() && s[i] == '[') ++i;\n    while (i < s.size()) {\n        skipWs(s, i);\n        if (i < s.size() && s[i] == ']') { ++i; break; }\n        res.push_back(parseStr(s, i));\n        skipWs(s, i);\n        if (i < s.size() && s[i] == ',') ++i;\n    }\n    return res;\n}\nvector<vector<string>> parseStrMat(const string& s, size_t& i) {\n    skipWs(s, i);\n    vector<vector<string>> res;\n    if (i < s.size() && s[i] == '[') ++i;\n    while (i < s.size()) {\n        skipWs(s, i);\n        if (i < s.size() && s[i] == ']') { ++i; break; }\n        res.push_back(parseStrVec(s, i));\n        skipWs(s, i);\n        if (i < s.size() && s[i] == ',') ++i;\n    }\n    return res;\n}\nvector<char> parseCharVec(const string& s, size_t& i) {\n    vector<string> vs = parseStrVec(s, i);\n    vector<char> out;\n    out.reserve(vs.size());\n    for (const auto& cell : vs) out.push_back(cell.empty() ? '\\0' : cell[0]);\n    return out;\n}\nvector<vector<char>> parseCharGrid(const string& s, size_t& i) {\n    skipWs(s, i);\n    vector<vector<char>> grid;\n    if (i < s.size() && s[i] == '[') ++i;\n    while (i < s.size()) {\n        skipWs(s, i);\n        if (i < s.size() && s[i] == ']') { ++i; break; }\n        grid.push_back(parseCharVec(s, i));\n        skipWs(s, i);\n        if (i < s.size() && s[i] == ',') ++i;\n    }\n    return grid;\n}\nstruct JVal {\n    enum Kind { JNULL, JBOOL, JINT, JSTR, JARR } kind = JNULL;\n    bool bval = false;\n    int ival = 0;\n    string sval;\n    vector<JVal> arr;\n};\nJVal parseAny(const string& s, size_t& i) {\n    skipWs(s, i);\n    JVal v;\n    if (i >= s.size()) return v;\n    if (s[i] == '\"') { v.kind = JVal::JSTR; v.sval = parseStr(s, i); return v; }\n    if (s[i] == '[') {\n        v.kind = JVal::JARR;\n        ++i;\n        while (i < s.size()) {\n            skipWs(s, i);\n            if (i < s.size() && s[i] == ']') { ++i; break; }\n            v.arr.push_back(parseAny(s, i));\n            skipWs(s, i);\n            if (i < s.size() && s[i] == ',') ++i;\n        }\n        return v;\n    }\n    if (s.compare(i, 4, \"null\") == 0) { i += 4; v.kind = JVal::JNULL; return v; }\n    if (s.compare(i, 4, \"true\") == 0) { i += 4; v.kind = JVal::JBOOL; v.bval = true; return v; }\n    if (s.compare(i, 5, \"false\") == 0) { i += 5; v.kind = JVal::JBOOL; v.bval = false; return v; }\n    v.kind = JVal::JINT;\n    v.ival = parseInt(s, i);\n    return v;\n}\nstring jsonStr(const string& v) {\n    string out = \"\\\"\";\n    for (char c : v) {\n        if (c == '\\\\') out += \"\\\\\\\\\";\n        else if (c == '\"') out += \"\\\\\\\"\";\n        else if (c == '\\n') out += \"\\\\n\";\n        else if (c == '\\r') out += \"\\\\r\";\n        else if (c == '\\t') out += \"\\\\t\";\n        else out.push_back(c);\n    }\n    out.push_back('\"');\n    return out;\n}\nstring jsonIntVec(const vector<int>& v) {\n    string out = \"[\";\n    for (size_t k = 0; k < v.size(); ++k) {\n        if (k > 0) out += \", \";\n        out += to_string(v[k]);\n    }\n    out.push_back(']');\n    return out;\n}\nstring jsonIntMat(const vector<vector<int>>& m) {\n    string out = \"[\";\n    for (size_t k = 0; k < m.size(); ++k) {\n        if (k > 0) out += \", \";\n        out += jsonIntVec(m[k]);\n    }\n    out.push_back(']');\n    return out;\n}\nstring jsonStrVec(const vector<string>& v) {\n    string out = \"[\";\n    for (size_t k = 0; k < v.size(); ++k) {\n        if (k > 0) out += \", \";\n        out += jsonStr(v[k]);\n    }\n    out.push_back(']');\n    return out;\n}\nstring jsonStrMat(const vector<vector<string>>& m) {\n    string out = \"[\";\n    for (size_t k = 0; k < m.size(); ++k) {\n        if (k > 0) out += \", \";\n        out += jsonStrVec(m[k]);\n    }\n    out.push_back(']');\n    return out;\n}\nstring jsonCharGrid(const vector<vector<char>>& g) {\n    string out = \"[\";\n    for (size_t r = 0; r < g.size(); ++r) {\n        if (r > 0) out += \", \";\n        out += \"[\";\n        for (size_t c = 0; c < g[r].size(); ++c) {\n            if (c > 0) out += \", \";\n            out += jsonStr(string(1, g[r][c]));\n        }\n        out += \"]\";\n    }\n    out.push_back(']');\n    return out;\n}\nstring fmtDoubleTrim(double v) {\n    double r = round(v * 100000.0) / 100000.0;\n    if (fabs(r) < 1e-12) r = 0.0;\n    if (r == trunc(r)) return to_string(static_cast<long long>(r)) + \".0\";\n    ostringstream oss;\n    oss << fixed;\n    oss.precision(5);\n    oss << r;\n    string s = oss.str();\n    while (!s.empty() && s.back() == '0') s.pop_back();\n    if (!s.empty() && s.back() == '.') s.pop_back();\n    return s;\n}\nstring fmtDoubleFixed5(double v) {\n    if (fabs(v) < 1e-12) v = 0.0;\n    ostringstream oss;\n    oss << fixed;\n    oss.precision(5);\n    oss << v;\n    return oss.str();\n}\n}\n\nint main() {\n    string raw((istreambuf_iterator<char>(cin)), istreambuf_iterator<char>());\n    size_t idx = 0;\n    int p0 = _harness::parseInt(raw, idx);\n    vector<vector<int>> p1 = _harness::parseIntMat(raw, idx);\n    vector<int> res = Solution().findOrder(p0, p1);\n    cout << _harness::jsonIntVec(res) << endl;\n    return 0;\n}\n"
         }
-      }
+      },
+      "hiddenCases": [
+        {
+          "input": "1\n[]",
+          "variables": [
+            {
+              "name": "numCourses",
+              "value": "1"
+            },
+            {
+              "name": "prerequisites",
+              "value": "[]"
+            }
+          ],
+          "expectedOutput": "[0]"
+        },
+        {
+          "input": "2\n[[0, 1], [1, 0]]",
+          "variables": [
+            {
+              "name": "numCourses",
+              "value": "2"
+            },
+            {
+              "name": "prerequisites",
+              "value": "[[0, 1], [1, 0]]"
+            }
+          ],
+          "expectedOutput": "[]"
+        },
+        {
+          "input": "4\n[[1, 0], [2, 1], [3, 2]]",
+          "variables": [
+            {
+              "name": "numCourses",
+              "value": "4"
+            },
+            {
+              "name": "prerequisites",
+              "value": "[[1, 0], [2, 1], [3, 2]]"
+            }
+          ],
+          "expectedOutput": "[0, 1, 2, 3]"
+        },
+        {
+          "input": "3\n[[0, 1], [1, 2], [2, 0]]",
+          "variables": [
+            {
+              "name": "numCourses",
+              "value": "3"
+            },
+            {
+              "name": "prerequisites",
+              "value": "[[0, 1], [1, 2], [2, 0]]"
+            }
+          ],
+          "expectedOutput": "[]"
+        }
+      ]
     },
     {
       "slug": "graph-valid-tree",
@@ -505,13 +915,71 @@
           "starterCode": "#include <algorithm>\n#include <cctype>\n#include <climits>\n#include <cstring>\n#include <deque>\n#include <functional>\n#include <iomanip>\n#include <list>\n#include <numeric>\n#include <cmath>\n#include <cstdint>\n#include <iostream>\n#include <iterator>\n#include <map>\n#include <queue>\n#include <set>\n#include <sstream>\n#include <stack>\n#include <string>\n#include <unordered_map>\n#include <unordered_set>\n#include <utility>\n#include <vector>\nusing namespace std;\n\nclass Solution {\npublic:\n    bool validTree(int n, vector<vector<int>>& edges) {\n\n    }\n};",
           "harnessCode": "\nnamespace _harness {\nvoid skipWs(const string& s, size_t& i) {\n    while (i < s.size() && isspace(static_cast<unsigned char>(s[i]))) ++i;\n}\nint parseInt(const string& s, size_t& i) {\n    skipWs(s, i);\n    bool neg = false;\n    if (i < s.size() && s[i] == '-') { neg = true; ++i; }\n    long long v = 0;\n    while (i < s.size() && isdigit(static_cast<unsigned char>(s[i]))) {\n        v = v * 10 + (s[i] - '0');\n        ++i;\n    }\n    return static_cast<int>(neg ? -v : v);\n}\ndouble parseDouble(const string& s, size_t& i) {\n    skipWs(s, i);\n    size_t start = i;\n    if (i < s.size() && (s[i] == '-' || s[i] == '+')) ++i;\n    while (i < s.size() && (isdigit(static_cast<unsigned char>(s[i])) || s[i] == '.' || s[i] == 'e' || s[i] == 'E' || s[i] == '+' || s[i] == '-')) {\n        if ((s[i] == '+' || s[i] == '-') && i > start && s[i - 1] != 'e' && s[i - 1] != 'E') break;\n        ++i;\n    }\n    return stod(s.substr(start, i - start));\n}\nstring parseStr(const string& s, size_t& i) {\n    skipWs(s, i);\n    string res;\n    if (i >= s.size() || s[i] != '\"') return res;\n    ++i;\n    while (i < s.size() && s[i] != '\"') {\n        if (s[i] == '\\\\' && i + 1 < s.size()) {\n            ++i;\n            char c = s[i];\n            if (c == 'n') res.push_back('\\n');\n            else if (c == 't') res.push_back('\\t');\n            else if (c == 'r') res.push_back('\\r');\n            else res.push_back(c);\n        } else {\n            res.push_back(s[i]);\n        }\n        ++i;\n    }\n    if (i < s.size() && s[i] == '\"') ++i;\n    return res;\n}\nvector<int> parseIntVec(const string& s, size_t& i) {\n    skipWs(s, i);\n    vector<int> res;\n    if (i < s.size() && s[i] == '[') ++i;\n    while (i < s.size()) {\n        skipWs(s, i);\n        if (i < s.size() && s[i] == ']') { ++i; break; }\n        res.push_back(parseInt(s, i));\n        skipWs(s, i);\n        if (i < s.size() && s[i] == ',') ++i;\n    }\n    return res;\n}\nvector<vector<int>> parseIntMat(const string& s, size_t& i) {\n    skipWs(s, i);\n    vector<vector<int>> res;\n    if (i < s.size() && s[i] == '[') ++i;\n    while (i < s.size()) {\n        skipWs(s, i);\n        if (i < s.size() && s[i] == ']') { ++i; break; }\n        res.push_back(parseIntVec(s, i));\n        skipWs(s, i);\n        if (i < s.size() && s[i] == ',') ++i;\n    }\n    return res;\n}\nvector<pair<bool, int>> parseNullableIntVec(const string& s, size_t& i) {\n    skipWs(s, i);\n    vector<pair<bool, int>> res;\n    if (i < s.size() && s[i] == '[') ++i;\n    while (i < s.size()) {\n        skipWs(s, i);\n        if (i < s.size() && s[i] == ']') { ++i; break; }\n        if (s.compare(i, 4, \"null\") == 0) {\n            i += 4;\n            res.push_back({false, 0});\n        } else {\n            res.push_back({true, parseInt(s, i)});\n        }\n        skipWs(s, i);\n        if (i < s.size() && s[i] == ',') ++i;\n    }\n    return res;\n}\nvector<string> parseStrVec(const string& s, size_t& i) {\n    skipWs(s, i);\n    vector<string> res;\n    if (i < s.size() && s[i] == '[') ++i;\n    while (i < s.size()) {\n        skipWs(s, i);\n        if (i < s.size() && s[i] == ']') { ++i; break; }\n        res.push_back(parseStr(s, i));\n        skipWs(s, i);\n        if (i < s.size() && s[i] == ',') ++i;\n    }\n    return res;\n}\nvector<vector<string>> parseStrMat(const string& s, size_t& i) {\n    skipWs(s, i);\n    vector<vector<string>> res;\n    if (i < s.size() && s[i] == '[') ++i;\n    while (i < s.size()) {\n        skipWs(s, i);\n        if (i < s.size() && s[i] == ']') { ++i; break; }\n        res.push_back(parseStrVec(s, i));\n        skipWs(s, i);\n        if (i < s.size() && s[i] == ',') ++i;\n    }\n    return res;\n}\nvector<char> parseCharVec(const string& s, size_t& i) {\n    vector<string> vs = parseStrVec(s, i);\n    vector<char> out;\n    out.reserve(vs.size());\n    for (const auto& cell : vs) out.push_back(cell.empty() ? '\\0' : cell[0]);\n    return out;\n}\nvector<vector<char>> parseCharGrid(const string& s, size_t& i) {\n    skipWs(s, i);\n    vector<vector<char>> grid;\n    if (i < s.size() && s[i] == '[') ++i;\n    while (i < s.size()) {\n        skipWs(s, i);\n        if (i < s.size() && s[i] == ']') { ++i; break; }\n        grid.push_back(parseCharVec(s, i));\n        skipWs(s, i);\n        if (i < s.size() && s[i] == ',') ++i;\n    }\n    return grid;\n}\nstruct JVal {\n    enum Kind { JNULL, JBOOL, JINT, JSTR, JARR } kind = JNULL;\n    bool bval = false;\n    int ival = 0;\n    string sval;\n    vector<JVal> arr;\n};\nJVal parseAny(const string& s, size_t& i) {\n    skipWs(s, i);\n    JVal v;\n    if (i >= s.size()) return v;\n    if (s[i] == '\"') { v.kind = JVal::JSTR; v.sval = parseStr(s, i); return v; }\n    if (s[i] == '[') {\n        v.kind = JVal::JARR;\n        ++i;\n        while (i < s.size()) {\n            skipWs(s, i);\n            if (i < s.size() && s[i] == ']') { ++i; break; }\n            v.arr.push_back(parseAny(s, i));\n            skipWs(s, i);\n            if (i < s.size() && s[i] == ',') ++i;\n        }\n        return v;\n    }\n    if (s.compare(i, 4, \"null\") == 0) { i += 4; v.kind = JVal::JNULL; return v; }\n    if (s.compare(i, 4, \"true\") == 0) { i += 4; v.kind = JVal::JBOOL; v.bval = true; return v; }\n    if (s.compare(i, 5, \"false\") == 0) { i += 5; v.kind = JVal::JBOOL; v.bval = false; return v; }\n    v.kind = JVal::JINT;\n    v.ival = parseInt(s, i);\n    return v;\n}\nstring jsonStr(const string& v) {\n    string out = \"\\\"\";\n    for (char c : v) {\n        if (c == '\\\\') out += \"\\\\\\\\\";\n        else if (c == '\"') out += \"\\\\\\\"\";\n        else if (c == '\\n') out += \"\\\\n\";\n        else if (c == '\\r') out += \"\\\\r\";\n        else if (c == '\\t') out += \"\\\\t\";\n        else out.push_back(c);\n    }\n    out.push_back('\"');\n    return out;\n}\nstring jsonIntVec(const vector<int>& v) {\n    string out = \"[\";\n    for (size_t k = 0; k < v.size(); ++k) {\n        if (k > 0) out += \", \";\n        out += to_string(v[k]);\n    }\n    out.push_back(']');\n    return out;\n}\nstring jsonIntMat(const vector<vector<int>>& m) {\n    string out = \"[\";\n    for (size_t k = 0; k < m.size(); ++k) {\n        if (k > 0) out += \", \";\n        out += jsonIntVec(m[k]);\n    }\n    out.push_back(']');\n    return out;\n}\nstring jsonStrVec(const vector<string>& v) {\n    string out = \"[\";\n    for (size_t k = 0; k < v.size(); ++k) {\n        if (k > 0) out += \", \";\n        out += jsonStr(v[k]);\n    }\n    out.push_back(']');\n    return out;\n}\nstring jsonStrMat(const vector<vector<string>>& m) {\n    string out = \"[\";\n    for (size_t k = 0; k < m.size(); ++k) {\n        if (k > 0) out += \", \";\n        out += jsonStrVec(m[k]);\n    }\n    out.push_back(']');\n    return out;\n}\nstring jsonCharGrid(const vector<vector<char>>& g) {\n    string out = \"[\";\n    for (size_t r = 0; r < g.size(); ++r) {\n        if (r > 0) out += \", \";\n        out += \"[\";\n        for (size_t c = 0; c < g[r].size(); ++c) {\n            if (c > 0) out += \", \";\n            out += jsonStr(string(1, g[r][c]));\n        }\n        out += \"]\";\n    }\n    out.push_back(']');\n    return out;\n}\nstring fmtDoubleTrim(double v) {\n    double r = round(v * 100000.0) / 100000.0;\n    if (fabs(r) < 1e-12) r = 0.0;\n    if (r == trunc(r)) return to_string(static_cast<long long>(r)) + \".0\";\n    ostringstream oss;\n    oss << fixed;\n    oss.precision(5);\n    oss << r;\n    string s = oss.str();\n    while (!s.empty() && s.back() == '0') s.pop_back();\n    if (!s.empty() && s.back() == '.') s.pop_back();\n    return s;\n}\nstring fmtDoubleFixed5(double v) {\n    if (fabs(v) < 1e-12) v = 0.0;\n    ostringstream oss;\n    oss << fixed;\n    oss.precision(5);\n    oss << v;\n    return oss.str();\n}\n}\n\nint main() {\n    string raw((istreambuf_iterator<char>(cin)), istreambuf_iterator<char>());\n    size_t idx = 0;\n    int p0 = _harness::parseInt(raw, idx);\n    vector<vector<int>> p1 = _harness::parseIntMat(raw, idx);\n    bool res = Solution().validTree(p0, p1);\n    cout << (res ? \"true\" : \"false\") << endl;\n    return 0;\n}\n"
         }
-      }
+      },
+      "hiddenCases": [
+        {
+          "input": "1\n[]",
+          "variables": [
+            {
+              "name": "n",
+              "value": "1"
+            },
+            {
+              "name": "edges",
+              "value": "[]"
+            }
+          ],
+          "expectedOutput": "true"
+        },
+        {
+          "input": "4\n[[0, 1], [2, 3]]",
+          "variables": [
+            {
+              "name": "n",
+              "value": "4"
+            },
+            {
+              "name": "edges",
+              "value": "[[0, 1], [2, 3]]"
+            }
+          ],
+          "expectedOutput": "false"
+        },
+        {
+          "input": "5\n[[0, 1], [0, 2], [0, 3], [1, 4]]",
+          "variables": [
+            {
+              "name": "n",
+              "value": "5"
+            },
+            {
+              "name": "edges",
+              "value": "[[0, 1], [0, 2], [0, 3], [1, 4]]"
+            }
+          ],
+          "expectedOutput": "true"
+        },
+        {
+          "input": "5\n[[0, 1], [1, 2], [2, 3], [1, 3], [1, 4]]",
+          "variables": [
+            {
+              "name": "n",
+              "value": "5"
+            },
+            {
+              "name": "edges",
+              "value": "[[0, 1], [1, 2], [2, 3], [1, 3], [1, 4]]"
+            }
+          ],
+          "expectedOutput": "false"
+        }
+      ]
     },
     {
       "slug": "number-of-connected-components-in-an-undirected-graph",
       "title": "Number of Connected Components In An Undirected Graph",
       "difficulty": "Medium",
-      "statementMd": "You have an undirected graph of `n` nodes labeled from `0` to `n - 1`. You are given an integer `n` and an array `edges` where `edges[i] = [aᵢ, bᵢ]` indicates that there is an edge between `aᵢ` and `bᵢ` in the graph.\n\nReturn the number of connected components in the graph.\n\n<br>\n\n**Example 1:**\n\n![Number of Connected Components In An Undirected Graph example 1](/api/library-figures/number-of-connected-components-in-an-undirected-graph/diagram-1.png)\n\n\n\n<br>\n\n**Example 2:**\n\n![Number of Connected Components In An Undirected Graph example 2](/api/library-figures/number-of-connected-components-in-an-undirected-graph/diagram-2.png)\n\n\n\n<br>\n\n## Constraints\n- `1 <= n <= 2000`\n- `1 <= edges.length <= 5000`\n- `edges[i].length == 2`\n- `0 <= aᵢ < n`\n- `0 <= bᵢ < n`\n- `aᵢ != bᵢ`\n- There are no repeated edges.",
+      "statementMd": "You have an undirected graph of `n` nodes labeled from `0` to `n - 1`. You are given an integer `n` and an array `edges` where `edges[i] = [a\u1d62, b\u1d62]` indicates that there is an edge between `a\u1d62` and `b\u1d62` in the graph.\n\nReturn the number of connected components in the graph.\n\n<br>\n\n**Example 1:**\n\n![Number of Connected Components In An Undirected Graph example 1](/api/library-figures/number-of-connected-components-in-an-undirected-graph/diagram-1.png)\n\n\n\n<br>\n\n**Example 2:**\n\n![Number of Connected Components In An Undirected Graph example 2](/api/library-figures/number-of-connected-components-in-an-undirected-graph/diagram-2.png)\n\n\n\n<br>\n\n## Constraints\n- `1 <= n <= 2000`\n- `1 <= edges.length <= 5000`\n- `edges[i].length == 2`\n- `0 <= a\u1d62 < n`\n- `0 <= b\u1d62 < n`\n- `a\u1d62 != b\u1d62`\n- There are no repeated edges.",
       "figures": [
         {
           "fileName": "diagram-1.png",
@@ -569,7 +1037,65 @@
           "starterCode": "#include <algorithm>\n#include <cctype>\n#include <climits>\n#include <cstring>\n#include <deque>\n#include <functional>\n#include <iomanip>\n#include <list>\n#include <numeric>\n#include <cmath>\n#include <cstdint>\n#include <iostream>\n#include <iterator>\n#include <map>\n#include <queue>\n#include <set>\n#include <sstream>\n#include <stack>\n#include <string>\n#include <unordered_map>\n#include <unordered_set>\n#include <utility>\n#include <vector>\nusing namespace std;\n\nclass Solution {\npublic:\n    int countComponents(int n, vector<vector<int>>& edges) {\n\n    }\n};",
           "harnessCode": "\nnamespace _harness {\nvoid skipWs(const string& s, size_t& i) {\n    while (i < s.size() && isspace(static_cast<unsigned char>(s[i]))) ++i;\n}\nint parseInt(const string& s, size_t& i) {\n    skipWs(s, i);\n    bool neg = false;\n    if (i < s.size() && s[i] == '-') { neg = true; ++i; }\n    long long v = 0;\n    while (i < s.size() && isdigit(static_cast<unsigned char>(s[i]))) {\n        v = v * 10 + (s[i] - '0');\n        ++i;\n    }\n    return static_cast<int>(neg ? -v : v);\n}\ndouble parseDouble(const string& s, size_t& i) {\n    skipWs(s, i);\n    size_t start = i;\n    if (i < s.size() && (s[i] == '-' || s[i] == '+')) ++i;\n    while (i < s.size() && (isdigit(static_cast<unsigned char>(s[i])) || s[i] == '.' || s[i] == 'e' || s[i] == 'E' || s[i] == '+' || s[i] == '-')) {\n        if ((s[i] == '+' || s[i] == '-') && i > start && s[i - 1] != 'e' && s[i - 1] != 'E') break;\n        ++i;\n    }\n    return stod(s.substr(start, i - start));\n}\nstring parseStr(const string& s, size_t& i) {\n    skipWs(s, i);\n    string res;\n    if (i >= s.size() || s[i] != '\"') return res;\n    ++i;\n    while (i < s.size() && s[i] != '\"') {\n        if (s[i] == '\\\\' && i + 1 < s.size()) {\n            ++i;\n            char c = s[i];\n            if (c == 'n') res.push_back('\\n');\n            else if (c == 't') res.push_back('\\t');\n            else if (c == 'r') res.push_back('\\r');\n            else res.push_back(c);\n        } else {\n            res.push_back(s[i]);\n        }\n        ++i;\n    }\n    if (i < s.size() && s[i] == '\"') ++i;\n    return res;\n}\nvector<int> parseIntVec(const string& s, size_t& i) {\n    skipWs(s, i);\n    vector<int> res;\n    if (i < s.size() && s[i] == '[') ++i;\n    while (i < s.size()) {\n        skipWs(s, i);\n        if (i < s.size() && s[i] == ']') { ++i; break; }\n        res.push_back(parseInt(s, i));\n        skipWs(s, i);\n        if (i < s.size() && s[i] == ',') ++i;\n    }\n    return res;\n}\nvector<vector<int>> parseIntMat(const string& s, size_t& i) {\n    skipWs(s, i);\n    vector<vector<int>> res;\n    if (i < s.size() && s[i] == '[') ++i;\n    while (i < s.size()) {\n        skipWs(s, i);\n        if (i < s.size() && s[i] == ']') { ++i; break; }\n        res.push_back(parseIntVec(s, i));\n        skipWs(s, i);\n        if (i < s.size() && s[i] == ',') ++i;\n    }\n    return res;\n}\nvector<pair<bool, int>> parseNullableIntVec(const string& s, size_t& i) {\n    skipWs(s, i);\n    vector<pair<bool, int>> res;\n    if (i < s.size() && s[i] == '[') ++i;\n    while (i < s.size()) {\n        skipWs(s, i);\n        if (i < s.size() && s[i] == ']') { ++i; break; }\n        if (s.compare(i, 4, \"null\") == 0) {\n            i += 4;\n            res.push_back({false, 0});\n        } else {\n            res.push_back({true, parseInt(s, i)});\n        }\n        skipWs(s, i);\n        if (i < s.size() && s[i] == ',') ++i;\n    }\n    return res;\n}\nvector<string> parseStrVec(const string& s, size_t& i) {\n    skipWs(s, i);\n    vector<string> res;\n    if (i < s.size() && s[i] == '[') ++i;\n    while (i < s.size()) {\n        skipWs(s, i);\n        if (i < s.size() && s[i] == ']') { ++i; break; }\n        res.push_back(parseStr(s, i));\n        skipWs(s, i);\n        if (i < s.size() && s[i] == ',') ++i;\n    }\n    return res;\n}\nvector<vector<string>> parseStrMat(const string& s, size_t& i) {\n    skipWs(s, i);\n    vector<vector<string>> res;\n    if (i < s.size() && s[i] == '[') ++i;\n    while (i < s.size()) {\n        skipWs(s, i);\n        if (i < s.size() && s[i] == ']') { ++i; break; }\n        res.push_back(parseStrVec(s, i));\n        skipWs(s, i);\n        if (i < s.size() && s[i] == ',') ++i;\n    }\n    return res;\n}\nvector<char> parseCharVec(const string& s, size_t& i) {\n    vector<string> vs = parseStrVec(s, i);\n    vector<char> out;\n    out.reserve(vs.size());\n    for (const auto& cell : vs) out.push_back(cell.empty() ? '\\0' : cell[0]);\n    return out;\n}\nvector<vector<char>> parseCharGrid(const string& s, size_t& i) {\n    skipWs(s, i);\n    vector<vector<char>> grid;\n    if (i < s.size() && s[i] == '[') ++i;\n    while (i < s.size()) {\n        skipWs(s, i);\n        if (i < s.size() && s[i] == ']') { ++i; break; }\n        grid.push_back(parseCharVec(s, i));\n        skipWs(s, i);\n        if (i < s.size() && s[i] == ',') ++i;\n    }\n    return grid;\n}\nstruct JVal {\n    enum Kind { JNULL, JBOOL, JINT, JSTR, JARR } kind = JNULL;\n    bool bval = false;\n    int ival = 0;\n    string sval;\n    vector<JVal> arr;\n};\nJVal parseAny(const string& s, size_t& i) {\n    skipWs(s, i);\n    JVal v;\n    if (i >= s.size()) return v;\n    if (s[i] == '\"') { v.kind = JVal::JSTR; v.sval = parseStr(s, i); return v; }\n    if (s[i] == '[') {\n        v.kind = JVal::JARR;\n        ++i;\n        while (i < s.size()) {\n            skipWs(s, i);\n            if (i < s.size() && s[i] == ']') { ++i; break; }\n            v.arr.push_back(parseAny(s, i));\n            skipWs(s, i);\n            if (i < s.size() && s[i] == ',') ++i;\n        }\n        return v;\n    }\n    if (s.compare(i, 4, \"null\") == 0) { i += 4; v.kind = JVal::JNULL; return v; }\n    if (s.compare(i, 4, \"true\") == 0) { i += 4; v.kind = JVal::JBOOL; v.bval = true; return v; }\n    if (s.compare(i, 5, \"false\") == 0) { i += 5; v.kind = JVal::JBOOL; v.bval = false; return v; }\n    v.kind = JVal::JINT;\n    v.ival = parseInt(s, i);\n    return v;\n}\nstring jsonStr(const string& v) {\n    string out = \"\\\"\";\n    for (char c : v) {\n        if (c == '\\\\') out += \"\\\\\\\\\";\n        else if (c == '\"') out += \"\\\\\\\"\";\n        else if (c == '\\n') out += \"\\\\n\";\n        else if (c == '\\r') out += \"\\\\r\";\n        else if (c == '\\t') out += \"\\\\t\";\n        else out.push_back(c);\n    }\n    out.push_back('\"');\n    return out;\n}\nstring jsonIntVec(const vector<int>& v) {\n    string out = \"[\";\n    for (size_t k = 0; k < v.size(); ++k) {\n        if (k > 0) out += \", \";\n        out += to_string(v[k]);\n    }\n    out.push_back(']');\n    return out;\n}\nstring jsonIntMat(const vector<vector<int>>& m) {\n    string out = \"[\";\n    for (size_t k = 0; k < m.size(); ++k) {\n        if (k > 0) out += \", \";\n        out += jsonIntVec(m[k]);\n    }\n    out.push_back(']');\n    return out;\n}\nstring jsonStrVec(const vector<string>& v) {\n    string out = \"[\";\n    for (size_t k = 0; k < v.size(); ++k) {\n        if (k > 0) out += \", \";\n        out += jsonStr(v[k]);\n    }\n    out.push_back(']');\n    return out;\n}\nstring jsonStrMat(const vector<vector<string>>& m) {\n    string out = \"[\";\n    for (size_t k = 0; k < m.size(); ++k) {\n        if (k > 0) out += \", \";\n        out += jsonStrVec(m[k]);\n    }\n    out.push_back(']');\n    return out;\n}\nstring jsonCharGrid(const vector<vector<char>>& g) {\n    string out = \"[\";\n    for (size_t r = 0; r < g.size(); ++r) {\n        if (r > 0) out += \", \";\n        out += \"[\";\n        for (size_t c = 0; c < g[r].size(); ++c) {\n            if (c > 0) out += \", \";\n            out += jsonStr(string(1, g[r][c]));\n        }\n        out += \"]\";\n    }\n    out.push_back(']');\n    return out;\n}\nstring fmtDoubleTrim(double v) {\n    double r = round(v * 100000.0) / 100000.0;\n    if (fabs(r) < 1e-12) r = 0.0;\n    if (r == trunc(r)) return to_string(static_cast<long long>(r)) + \".0\";\n    ostringstream oss;\n    oss << fixed;\n    oss.precision(5);\n    oss << r;\n    string s = oss.str();\n    while (!s.empty() && s.back() == '0') s.pop_back();\n    if (!s.empty() && s.back() == '.') s.pop_back();\n    return s;\n}\nstring fmtDoubleFixed5(double v) {\n    if (fabs(v) < 1e-12) v = 0.0;\n    ostringstream oss;\n    oss << fixed;\n    oss.precision(5);\n    oss << v;\n    return oss.str();\n}\n}\n\nint main() {\n    string raw((istreambuf_iterator<char>(cin)), istreambuf_iterator<char>());\n    size_t idx = 0;\n    int p0 = _harness::parseInt(raw, idx);\n    vector<vector<int>> p1 = _harness::parseIntMat(raw, idx);\n    int res = Solution().countComponents(p0, p1);\n    cout << res << endl;\n    return 0;\n}\n"
         }
-      }
+      },
+      "hiddenCases": [
+        {
+          "input": "1\n[]",
+          "variables": [
+            {
+              "name": "n",
+              "value": "1"
+            },
+            {
+              "name": "edges",
+              "value": "[]"
+            }
+          ],
+          "expectedOutput": "1"
+        },
+        {
+          "input": "5\n[]",
+          "variables": [
+            {
+              "name": "n",
+              "value": "5"
+            },
+            {
+              "name": "edges",
+              "value": "[]"
+            }
+          ],
+          "expectedOutput": "5"
+        },
+        {
+          "input": "5\n[[0, 1], [1, 2], [3, 4]]",
+          "variables": [
+            {
+              "name": "n",
+              "value": "5"
+            },
+            {
+              "name": "edges",
+              "value": "[[0, 1], [1, 2], [3, 4]]"
+            }
+          ],
+          "expectedOutput": "2"
+        },
+        {
+          "input": "5\n[[0, 1], [1, 2], [2, 3], [3, 4]]",
+          "variables": [
+            {
+              "name": "n",
+              "value": "5"
+            },
+            {
+              "name": "edges",
+              "value": "[[0, 1], [1, 2], [2, 3], [3, 4]]"
+            }
+          ],
+          "expectedOutput": "1"
+        }
+      ]
     },
     {
       "slug": "redundant-connection",
@@ -625,7 +1151,49 @@
           "starterCode": "#include <algorithm>\n#include <cctype>\n#include <climits>\n#include <cstring>\n#include <deque>\n#include <functional>\n#include <iomanip>\n#include <list>\n#include <numeric>\n#include <cmath>\n#include <cstdint>\n#include <iostream>\n#include <iterator>\n#include <map>\n#include <queue>\n#include <set>\n#include <sstream>\n#include <stack>\n#include <string>\n#include <unordered_map>\n#include <unordered_set>\n#include <utility>\n#include <vector>\nusing namespace std;\n\nclass Solution {\npublic:\n    vector<int> findRedundantConnection(vector<vector<int>>& edges) {\n        \n    }\n};",
           "harnessCode": "\nnamespace _harness {\nvoid skipWs(const string& s, size_t& i) {\n    while (i < s.size() && isspace(static_cast<unsigned char>(s[i]))) ++i;\n}\nint parseInt(const string& s, size_t& i) {\n    skipWs(s, i);\n    bool neg = false;\n    if (i < s.size() && s[i] == '-') { neg = true; ++i; }\n    long long v = 0;\n    while (i < s.size() && isdigit(static_cast<unsigned char>(s[i]))) {\n        v = v * 10 + (s[i] - '0');\n        ++i;\n    }\n    return static_cast<int>(neg ? -v : v);\n}\ndouble parseDouble(const string& s, size_t& i) {\n    skipWs(s, i);\n    size_t start = i;\n    if (i < s.size() && (s[i] == '-' || s[i] == '+')) ++i;\n    while (i < s.size() && (isdigit(static_cast<unsigned char>(s[i])) || s[i] == '.' || s[i] == 'e' || s[i] == 'E' || s[i] == '+' || s[i] == '-')) {\n        if ((s[i] == '+' || s[i] == '-') && i > start && s[i - 1] != 'e' && s[i - 1] != 'E') break;\n        ++i;\n    }\n    return stod(s.substr(start, i - start));\n}\nstring parseStr(const string& s, size_t& i) {\n    skipWs(s, i);\n    string res;\n    if (i >= s.size() || s[i] != '\"') return res;\n    ++i;\n    while (i < s.size() && s[i] != '\"') {\n        if (s[i] == '\\\\' && i + 1 < s.size()) {\n            ++i;\n            char c = s[i];\n            if (c == 'n') res.push_back('\\n');\n            else if (c == 't') res.push_back('\\t');\n            else if (c == 'r') res.push_back('\\r');\n            else res.push_back(c);\n        } else {\n            res.push_back(s[i]);\n        }\n        ++i;\n    }\n    if (i < s.size() && s[i] == '\"') ++i;\n    return res;\n}\nvector<int> parseIntVec(const string& s, size_t& i) {\n    skipWs(s, i);\n    vector<int> res;\n    if (i < s.size() && s[i] == '[') ++i;\n    while (i < s.size()) {\n        skipWs(s, i);\n        if (i < s.size() && s[i] == ']') { ++i; break; }\n        res.push_back(parseInt(s, i));\n        skipWs(s, i);\n        if (i < s.size() && s[i] == ',') ++i;\n    }\n    return res;\n}\nvector<vector<int>> parseIntMat(const string& s, size_t& i) {\n    skipWs(s, i);\n    vector<vector<int>> res;\n    if (i < s.size() && s[i] == '[') ++i;\n    while (i < s.size()) {\n        skipWs(s, i);\n        if (i < s.size() && s[i] == ']') { ++i; break; }\n        res.push_back(parseIntVec(s, i));\n        skipWs(s, i);\n        if (i < s.size() && s[i] == ',') ++i;\n    }\n    return res;\n}\nvector<pair<bool, int>> parseNullableIntVec(const string& s, size_t& i) {\n    skipWs(s, i);\n    vector<pair<bool, int>> res;\n    if (i < s.size() && s[i] == '[') ++i;\n    while (i < s.size()) {\n        skipWs(s, i);\n        if (i < s.size() && s[i] == ']') { ++i; break; }\n        if (s.compare(i, 4, \"null\") == 0) {\n            i += 4;\n            res.push_back({false, 0});\n        } else {\n            res.push_back({true, parseInt(s, i)});\n        }\n        skipWs(s, i);\n        if (i < s.size() && s[i] == ',') ++i;\n    }\n    return res;\n}\nvector<string> parseStrVec(const string& s, size_t& i) {\n    skipWs(s, i);\n    vector<string> res;\n    if (i < s.size() && s[i] == '[') ++i;\n    while (i < s.size()) {\n        skipWs(s, i);\n        if (i < s.size() && s[i] == ']') { ++i; break; }\n        res.push_back(parseStr(s, i));\n        skipWs(s, i);\n        if (i < s.size() && s[i] == ',') ++i;\n    }\n    return res;\n}\nvector<vector<string>> parseStrMat(const string& s, size_t& i) {\n    skipWs(s, i);\n    vector<vector<string>> res;\n    if (i < s.size() && s[i] == '[') ++i;\n    while (i < s.size()) {\n        skipWs(s, i);\n        if (i < s.size() && s[i] == ']') { ++i; break; }\n        res.push_back(parseStrVec(s, i));\n        skipWs(s, i);\n        if (i < s.size() && s[i] == ',') ++i;\n    }\n    return res;\n}\nvector<char> parseCharVec(const string& s, size_t& i) {\n    vector<string> vs = parseStrVec(s, i);\n    vector<char> out;\n    out.reserve(vs.size());\n    for (const auto& cell : vs) out.push_back(cell.empty() ? '\\0' : cell[0]);\n    return out;\n}\nvector<vector<char>> parseCharGrid(const string& s, size_t& i) {\n    skipWs(s, i);\n    vector<vector<char>> grid;\n    if (i < s.size() && s[i] == '[') ++i;\n    while (i < s.size()) {\n        skipWs(s, i);\n        if (i < s.size() && s[i] == ']') { ++i; break; }\n        grid.push_back(parseCharVec(s, i));\n        skipWs(s, i);\n        if (i < s.size() && s[i] == ',') ++i;\n    }\n    return grid;\n}\nstruct JVal {\n    enum Kind { JNULL, JBOOL, JINT, JSTR, JARR } kind = JNULL;\n    bool bval = false;\n    int ival = 0;\n    string sval;\n    vector<JVal> arr;\n};\nJVal parseAny(const string& s, size_t& i) {\n    skipWs(s, i);\n    JVal v;\n    if (i >= s.size()) return v;\n    if (s[i] == '\"') { v.kind = JVal::JSTR; v.sval = parseStr(s, i); return v; }\n    if (s[i] == '[') {\n        v.kind = JVal::JARR;\n        ++i;\n        while (i < s.size()) {\n            skipWs(s, i);\n            if (i < s.size() && s[i] == ']') { ++i; break; }\n            v.arr.push_back(parseAny(s, i));\n            skipWs(s, i);\n            if (i < s.size() && s[i] == ',') ++i;\n        }\n        return v;\n    }\n    if (s.compare(i, 4, \"null\") == 0) { i += 4; v.kind = JVal::JNULL; return v; }\n    if (s.compare(i, 4, \"true\") == 0) { i += 4; v.kind = JVal::JBOOL; v.bval = true; return v; }\n    if (s.compare(i, 5, \"false\") == 0) { i += 5; v.kind = JVal::JBOOL; v.bval = false; return v; }\n    v.kind = JVal::JINT;\n    v.ival = parseInt(s, i);\n    return v;\n}\nstring jsonStr(const string& v) {\n    string out = \"\\\"\";\n    for (char c : v) {\n        if (c == '\\\\') out += \"\\\\\\\\\";\n        else if (c == '\"') out += \"\\\\\\\"\";\n        else if (c == '\\n') out += \"\\\\n\";\n        else if (c == '\\r') out += \"\\\\r\";\n        else if (c == '\\t') out += \"\\\\t\";\n        else out.push_back(c);\n    }\n    out.push_back('\"');\n    return out;\n}\nstring jsonIntVec(const vector<int>& v) {\n    string out = \"[\";\n    for (size_t k = 0; k < v.size(); ++k) {\n        if (k > 0) out += \", \";\n        out += to_string(v[k]);\n    }\n    out.push_back(']');\n    return out;\n}\nstring jsonIntMat(const vector<vector<int>>& m) {\n    string out = \"[\";\n    for (size_t k = 0; k < m.size(); ++k) {\n        if (k > 0) out += \", \";\n        out += jsonIntVec(m[k]);\n    }\n    out.push_back(']');\n    return out;\n}\nstring jsonStrVec(const vector<string>& v) {\n    string out = \"[\";\n    for (size_t k = 0; k < v.size(); ++k) {\n        if (k > 0) out += \", \";\n        out += jsonStr(v[k]);\n    }\n    out.push_back(']');\n    return out;\n}\nstring jsonStrMat(const vector<vector<string>>& m) {\n    string out = \"[\";\n    for (size_t k = 0; k < m.size(); ++k) {\n        if (k > 0) out += \", \";\n        out += jsonStrVec(m[k]);\n    }\n    out.push_back(']');\n    return out;\n}\nstring jsonCharGrid(const vector<vector<char>>& g) {\n    string out = \"[\";\n    for (size_t r = 0; r < g.size(); ++r) {\n        if (r > 0) out += \", \";\n        out += \"[\";\n        for (size_t c = 0; c < g[r].size(); ++c) {\n            if (c > 0) out += \", \";\n            out += jsonStr(string(1, g[r][c]));\n        }\n        out += \"]\";\n    }\n    out.push_back(']');\n    return out;\n}\nstring fmtDoubleTrim(double v) {\n    double r = round(v * 100000.0) / 100000.0;\n    if (fabs(r) < 1e-12) r = 0.0;\n    if (r == trunc(r)) return to_string(static_cast<long long>(r)) + \".0\";\n    ostringstream oss;\n    oss << fixed;\n    oss.precision(5);\n    oss << r;\n    string s = oss.str();\n    while (!s.empty() && s.back() == '0') s.pop_back();\n    if (!s.empty() && s.back() == '.') s.pop_back();\n    return s;\n}\nstring fmtDoubleFixed5(double v) {\n    if (fabs(v) < 1e-12) v = 0.0;\n    ostringstream oss;\n    oss << fixed;\n    oss.precision(5);\n    oss << v;\n    return oss.str();\n}\n}\n\nint main() {\n    string raw((istreambuf_iterator<char>(cin)), istreambuf_iterator<char>());\n    size_t idx = 0;\n    vector<vector<int>> p0 = _harness::parseIntMat(raw, idx);\n    vector<int> res = Solution().findRedundantConnection(p0);\n    cout << _harness::jsonIntVec(res) << endl;\n    return 0;\n}\n"
         }
-      }
+      },
+      "hiddenCases": [
+        {
+          "input": "[[1, 2], [1, 3], [2, 3]]",
+          "variables": [
+            {
+              "name": "edges",
+              "value": "[[1, 2], [1, 3], [2, 3]]"
+            }
+          ],
+          "expectedOutput": "[2, 3]"
+        },
+        {
+          "input": "[[1, 2], [2, 3], [3, 4], [1, 4], [1, 5]]",
+          "variables": [
+            {
+              "name": "edges",
+              "value": "[[1, 2], [2, 3], [3, 4], [1, 4], [1, 5]]"
+            }
+          ],
+          "expectedOutput": "[1, 4]"
+        },
+        {
+          "input": "[[3, 4], [1, 2], [2, 4], [3, 5], [2, 5]]",
+          "variables": [
+            {
+              "name": "edges",
+              "value": "[[3, 4], [1, 2], [2, 4], [3, 5], [2, 5]]"
+            }
+          ],
+          "expectedOutput": "[2, 5]"
+        },
+        {
+          "input": "[[1, 2], [2, 3], [1, 3]]",
+          "variables": [
+            {
+              "name": "edges",
+              "value": "[[1, 2], [2, 3], [1, 3]]"
+            }
+          ],
+          "expectedOutput": "[1, 3]"
+        }
+      ]
     },
     {
       "slug": "word-ladder",
@@ -683,7 +1251,81 @@
           "starterCode": "#include <algorithm>\n#include <cctype>\n#include <climits>\n#include <cstring>\n#include <deque>\n#include <functional>\n#include <iomanip>\n#include <list>\n#include <numeric>\n#include <cmath>\n#include <cstdint>\n#include <iostream>\n#include <iterator>\n#include <map>\n#include <queue>\n#include <set>\n#include <sstream>\n#include <stack>\n#include <string>\n#include <unordered_map>\n#include <unordered_set>\n#include <utility>\n#include <vector>\nusing namespace std;\n\nclass Solution {\npublic:\n    int ladderLength(string beginWord, string endWord, vector<string>& wordList) {\n        \n    }\n};",
           "harnessCode": "\nnamespace _harness {\nvoid skipWs(const string& s, size_t& i) {\n    while (i < s.size() && isspace(static_cast<unsigned char>(s[i]))) ++i;\n}\nint parseInt(const string& s, size_t& i) {\n    skipWs(s, i);\n    bool neg = false;\n    if (i < s.size() && s[i] == '-') { neg = true; ++i; }\n    long long v = 0;\n    while (i < s.size() && isdigit(static_cast<unsigned char>(s[i]))) {\n        v = v * 10 + (s[i] - '0');\n        ++i;\n    }\n    return static_cast<int>(neg ? -v : v);\n}\ndouble parseDouble(const string& s, size_t& i) {\n    skipWs(s, i);\n    size_t start = i;\n    if (i < s.size() && (s[i] == '-' || s[i] == '+')) ++i;\n    while (i < s.size() && (isdigit(static_cast<unsigned char>(s[i])) || s[i] == '.' || s[i] == 'e' || s[i] == 'E' || s[i] == '+' || s[i] == '-')) {\n        if ((s[i] == '+' || s[i] == '-') && i > start && s[i - 1] != 'e' && s[i - 1] != 'E') break;\n        ++i;\n    }\n    return stod(s.substr(start, i - start));\n}\nstring parseStr(const string& s, size_t& i) {\n    skipWs(s, i);\n    string res;\n    if (i >= s.size() || s[i] != '\"') return res;\n    ++i;\n    while (i < s.size() && s[i] != '\"') {\n        if (s[i] == '\\\\' && i + 1 < s.size()) {\n            ++i;\n            char c = s[i];\n            if (c == 'n') res.push_back('\\n');\n            else if (c == 't') res.push_back('\\t');\n            else if (c == 'r') res.push_back('\\r');\n            else res.push_back(c);\n        } else {\n            res.push_back(s[i]);\n        }\n        ++i;\n    }\n    if (i < s.size() && s[i] == '\"') ++i;\n    return res;\n}\nvector<int> parseIntVec(const string& s, size_t& i) {\n    skipWs(s, i);\n    vector<int> res;\n    if (i < s.size() && s[i] == '[') ++i;\n    while (i < s.size()) {\n        skipWs(s, i);\n        if (i < s.size() && s[i] == ']') { ++i; break; }\n        res.push_back(parseInt(s, i));\n        skipWs(s, i);\n        if (i < s.size() && s[i] == ',') ++i;\n    }\n    return res;\n}\nvector<vector<int>> parseIntMat(const string& s, size_t& i) {\n    skipWs(s, i);\n    vector<vector<int>> res;\n    if (i < s.size() && s[i] == '[') ++i;\n    while (i < s.size()) {\n        skipWs(s, i);\n        if (i < s.size() && s[i] == ']') { ++i; break; }\n        res.push_back(parseIntVec(s, i));\n        skipWs(s, i);\n        if (i < s.size() && s[i] == ',') ++i;\n    }\n    return res;\n}\nvector<pair<bool, int>> parseNullableIntVec(const string& s, size_t& i) {\n    skipWs(s, i);\n    vector<pair<bool, int>> res;\n    if (i < s.size() && s[i] == '[') ++i;\n    while (i < s.size()) {\n        skipWs(s, i);\n        if (i < s.size() && s[i] == ']') { ++i; break; }\n        if (s.compare(i, 4, \"null\") == 0) {\n            i += 4;\n            res.push_back({false, 0});\n        } else {\n            res.push_back({true, parseInt(s, i)});\n        }\n        skipWs(s, i);\n        if (i < s.size() && s[i] == ',') ++i;\n    }\n    return res;\n}\nvector<string> parseStrVec(const string& s, size_t& i) {\n    skipWs(s, i);\n    vector<string> res;\n    if (i < s.size() && s[i] == '[') ++i;\n    while (i < s.size()) {\n        skipWs(s, i);\n        if (i < s.size() && s[i] == ']') { ++i; break; }\n        res.push_back(parseStr(s, i));\n        skipWs(s, i);\n        if (i < s.size() && s[i] == ',') ++i;\n    }\n    return res;\n}\nvector<vector<string>> parseStrMat(const string& s, size_t& i) {\n    skipWs(s, i);\n    vector<vector<string>> res;\n    if (i < s.size() && s[i] == '[') ++i;\n    while (i < s.size()) {\n        skipWs(s, i);\n        if (i < s.size() && s[i] == ']') { ++i; break; }\n        res.push_back(parseStrVec(s, i));\n        skipWs(s, i);\n        if (i < s.size() && s[i] == ',') ++i;\n    }\n    return res;\n}\nvector<char> parseCharVec(const string& s, size_t& i) {\n    vector<string> vs = parseStrVec(s, i);\n    vector<char> out;\n    out.reserve(vs.size());\n    for (const auto& cell : vs) out.push_back(cell.empty() ? '\\0' : cell[0]);\n    return out;\n}\nvector<vector<char>> parseCharGrid(const string& s, size_t& i) {\n    skipWs(s, i);\n    vector<vector<char>> grid;\n    if (i < s.size() && s[i] == '[') ++i;\n    while (i < s.size()) {\n        skipWs(s, i);\n        if (i < s.size() && s[i] == ']') { ++i; break; }\n        grid.push_back(parseCharVec(s, i));\n        skipWs(s, i);\n        if (i < s.size() && s[i] == ',') ++i;\n    }\n    return grid;\n}\nstruct JVal {\n    enum Kind { JNULL, JBOOL, JINT, JSTR, JARR } kind = JNULL;\n    bool bval = false;\n    int ival = 0;\n    string sval;\n    vector<JVal> arr;\n};\nJVal parseAny(const string& s, size_t& i) {\n    skipWs(s, i);\n    JVal v;\n    if (i >= s.size()) return v;\n    if (s[i] == '\"') { v.kind = JVal::JSTR; v.sval = parseStr(s, i); return v; }\n    if (s[i] == '[') {\n        v.kind = JVal::JARR;\n        ++i;\n        while (i < s.size()) {\n            skipWs(s, i);\n            if (i < s.size() && s[i] == ']') { ++i; break; }\n            v.arr.push_back(parseAny(s, i));\n            skipWs(s, i);\n            if (i < s.size() && s[i] == ',') ++i;\n        }\n        return v;\n    }\n    if (s.compare(i, 4, \"null\") == 0) { i += 4; v.kind = JVal::JNULL; return v; }\n    if (s.compare(i, 4, \"true\") == 0) { i += 4; v.kind = JVal::JBOOL; v.bval = true; return v; }\n    if (s.compare(i, 5, \"false\") == 0) { i += 5; v.kind = JVal::JBOOL; v.bval = false; return v; }\n    v.kind = JVal::JINT;\n    v.ival = parseInt(s, i);\n    return v;\n}\nstring jsonStr(const string& v) {\n    string out = \"\\\"\";\n    for (char c : v) {\n        if (c == '\\\\') out += \"\\\\\\\\\";\n        else if (c == '\"') out += \"\\\\\\\"\";\n        else if (c == '\\n') out += \"\\\\n\";\n        else if (c == '\\r') out += \"\\\\r\";\n        else if (c == '\\t') out += \"\\\\t\";\n        else out.push_back(c);\n    }\n    out.push_back('\"');\n    return out;\n}\nstring jsonIntVec(const vector<int>& v) {\n    string out = \"[\";\n    for (size_t k = 0; k < v.size(); ++k) {\n        if (k > 0) out += \", \";\n        out += to_string(v[k]);\n    }\n    out.push_back(']');\n    return out;\n}\nstring jsonIntMat(const vector<vector<int>>& m) {\n    string out = \"[\";\n    for (size_t k = 0; k < m.size(); ++k) {\n        if (k > 0) out += \", \";\n        out += jsonIntVec(m[k]);\n    }\n    out.push_back(']');\n    return out;\n}\nstring jsonStrVec(const vector<string>& v) {\n    string out = \"[\";\n    for (size_t k = 0; k < v.size(); ++k) {\n        if (k > 0) out += \", \";\n        out += jsonStr(v[k]);\n    }\n    out.push_back(']');\n    return out;\n}\nstring jsonStrMat(const vector<vector<string>>& m) {\n    string out = \"[\";\n    for (size_t k = 0; k < m.size(); ++k) {\n        if (k > 0) out += \", \";\n        out += jsonStrVec(m[k]);\n    }\n    out.push_back(']');\n    return out;\n}\nstring jsonCharGrid(const vector<vector<char>>& g) {\n    string out = \"[\";\n    for (size_t r = 0; r < g.size(); ++r) {\n        if (r > 0) out += \", \";\n        out += \"[\";\n        for (size_t c = 0; c < g[r].size(); ++c) {\n            if (c > 0) out += \", \";\n            out += jsonStr(string(1, g[r][c]));\n        }\n        out += \"]\";\n    }\n    out.push_back(']');\n    return out;\n}\nstring fmtDoubleTrim(double v) {\n    double r = round(v * 100000.0) / 100000.0;\n    if (fabs(r) < 1e-12) r = 0.0;\n    if (r == trunc(r)) return to_string(static_cast<long long>(r)) + \".0\";\n    ostringstream oss;\n    oss << fixed;\n    oss.precision(5);\n    oss << r;\n    string s = oss.str();\n    while (!s.empty() && s.back() == '0') s.pop_back();\n    if (!s.empty() && s.back() == '.') s.pop_back();\n    return s;\n}\nstring fmtDoubleFixed5(double v) {\n    if (fabs(v) < 1e-12) v = 0.0;\n    ostringstream oss;\n    oss << fixed;\n    oss.precision(5);\n    oss << v;\n    return oss.str();\n}\n}\n\nint main() {\n    string raw((istreambuf_iterator<char>(cin)), istreambuf_iterator<char>());\n    size_t idx = 0;\n    string p0 = _harness::parseStr(raw, idx);\n    string p1 = _harness::parseStr(raw, idx);\n    vector<string> p2 = _harness::parseStrVec(raw, idx);\n    int res = Solution().ladderLength(p0, p1, p2);\n    cout << res << endl;\n    return 0;\n}\n"
         }
-      }
+      },
+      "hiddenCases": [
+        {
+          "input": "\"hit\"\n\"cog\"\n[\"hot\", \"dot\", \"dog\", \"lot\", \"log\"]",
+          "variables": [
+            {
+              "name": "beginWord",
+              "value": "\"hit\""
+            },
+            {
+              "name": "endWord",
+              "value": "\"cog\""
+            },
+            {
+              "name": "wordList",
+              "value": "[\"hot\", \"dot\", \"dog\", \"lot\", \"log\"]"
+            }
+          ],
+          "expectedOutput": "0"
+        },
+        {
+          "input": "\"hit\"\n\"cog\"\n[\"hot\", \"dot\", \"dog\", \"lot\", \"log\", \"cog\"]",
+          "variables": [
+            {
+              "name": "beginWord",
+              "value": "\"hit\""
+            },
+            {
+              "name": "endWord",
+              "value": "\"cog\""
+            },
+            {
+              "name": "wordList",
+              "value": "[\"hot\", \"dot\", \"dog\", \"lot\", \"log\", \"cog\"]"
+            }
+          ],
+          "expectedOutput": "5"
+        },
+        {
+          "input": "\"a\"\n\"c\"\n[\"a\", \"b\", \"c\"]",
+          "variables": [
+            {
+              "name": "beginWord",
+              "value": "\"a\""
+            },
+            {
+              "name": "endWord",
+              "value": "\"c\""
+            },
+            {
+              "name": "wordList",
+              "value": "[\"a\", \"b\", \"c\"]"
+            }
+          ],
+          "expectedOutput": "2"
+        },
+        {
+          "input": "\"hot\"\n\"dog\"\n[\"hot\", \"dog\"]",
+          "variables": [
+            {
+              "name": "beginWord",
+              "value": "\"hot\""
+            },
+            {
+              "name": "endWord",
+              "value": "\"dog\""
+            },
+            {
+              "name": "wordList",
+              "value": "[\"hot\", \"dog\"]"
+            }
+          ],
+          "expectedOutput": "0"
+        }
+      ]
     }
   ]
 }

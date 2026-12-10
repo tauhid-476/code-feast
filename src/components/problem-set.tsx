@@ -155,9 +155,21 @@ export function ProblemSet({
                         {problem.difficulty ? (
                           <Chip>{problem.difficulty}</Chip>
                         ) : null}
+                        <Chip className="mono tabular">
+                          {problem.points ?? 100} pts
+                        </Chip>
                       </div>
                       <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground">
                         <span>{problem.sampleCases.length} sample test cases</span>
+                        {(problem.hiddenCases?.length ?? 0) > 0 ? (
+                          <>
+                            <span aria-hidden>·</span>
+                            <span>
+                              {problem.hiddenCases!.length} hidden test{" "}
+                              {problem.hiddenCases!.length === 1 ? "case" : "cases"}
+                            </span>
+                          </>
+                        ) : null}
                         <span aria-hidden>·</span>
                         <ProblemCompleteness starters={problem.starters} />
                       </div>

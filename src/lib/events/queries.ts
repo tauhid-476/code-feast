@@ -11,9 +11,10 @@ export type EventSummary = {
   startsAt: Date | null;
   deadlineAt: Date | null;
   endedAt: Date | null;
+  leaderboardPublic: boolean;
 };
 
-const eventSummaryColumns = {
+export const eventSummaryColumns = {
   id: events.id,
   title: events.title,
   status: events.status,
@@ -22,6 +23,7 @@ const eventSummaryColumns = {
   startsAt: events.startsAt,
   deadlineAt: events.deadlineAt,
   endedAt: events.endedAt,
+  leaderboardPublic: events.leaderboardPublic,
 };
 
 /**

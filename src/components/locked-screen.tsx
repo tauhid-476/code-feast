@@ -1,4 +1,7 @@
 import type { ReactNode } from "react";
+import Link from "next/link";
+import { Trophy } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { Card, CardBody } from "@/components/ui/card";
 import { Chip } from "@/components/ui/chip";
 import { Separator } from "@/components/ui/separator";
@@ -29,6 +32,7 @@ export function LockedScreen({
   joinedAt,
   lockedAt,
   action,
+  leaderboardHref,
 }: {
   eventTitle: string;
   participantName: string;
@@ -37,6 +41,7 @@ export function LockedScreen({
   lockedAt: Date | null;
   /** The page's sign-out control; kept out so the screen can render alone. */
   action?: ReactNode;
+  leaderboardHref?: string | null;
 }) {
   const elapsed = lockedAt ? elapsedSeconds(joinedAt, lockedAt) : 0;
 
@@ -80,6 +85,15 @@ export function LockedScreen({
             <p className="text-xs text-muted-foreground">
               Your code is frozen. It can no longer be viewed or changed.
             </p>
+
+            {leaderboardHref ? (
+              <Button variant="outline" size="sm" asChild>
+                <Link href={leaderboardHref}>
+                  <Trophy className="size-3.5" />
+                  View standings
+                </Link>
+              </Button>
+            ) : null}
           </CardBody>
         </Card>
       </div>

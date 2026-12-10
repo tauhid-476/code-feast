@@ -6,6 +6,7 @@ export const db = getDb();
 
 const TABLES = [
   "violations",
+  "grading_jobs",
   "submission_snippets",
   "submissions",
   "drafts",

@@ -367,18 +367,18 @@ describe("Arrays & Hashing library verification", () => {
         );
         execFileSync("g++", ["-O2", "-std=c++17", "-o", cppBinPath, cppSrcPath]);
 
-        for (const sample of entry.sampleCases) {
+        for (const testCase of [...entry.sampleCases, ...(entry.hiddenCases ?? [])]) {
           const pyOut = execFileSync("python3", [pyPath], {
-            input: sample.input,
+            input: testCase.input,
             encoding: "utf8",
           }).trimEnd();
-          expect(pyOut).toBe(sample.expectedOutput.trimEnd());
+          expect(pyOut).toBe(testCase.expectedOutput.trimEnd());
 
           const cppOut = execFileSync(cppBinPath, [], {
-            input: sample.input,
+            input: testCase.input,
             encoding: "utf8",
           }).trimEnd();
-          expect(cppOut).toBe(sample.expectedOutput.trimEnd());
+          expect(cppOut).toBe(testCase.expectedOutput.trimEnd());
         }
       }
     } finally {

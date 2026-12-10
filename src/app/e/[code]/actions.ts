@@ -1,9 +1,11 @@
 "use server";
 
+import { after } from "next/server";
 import { requireParticipant } from "@/lib/auth/guards";
 import { openContestSession } from "@/lib/contest/session";
 import { submitContest } from "@/lib/contest/submit";
 import { actionError, isDomainError } from "@/lib/errors";
+import { drainGradingQueue } from "@/lib/grading/queue";
 import {
   clearContestGate,
   grantContestGate,
@@ -181,6 +183,14 @@ export async function submitContestAction(
     }
     return actionError(error);
   }
+
+  after(async () => {
+    try {
+      await drainGradingQueue(context.event.id, { maxDurationMs: 20_000 });
+    } catch (error) {
+      console.error("[grading] post-submit drain failed", error);
+    }
+  });
 
   await clearContestGate(context.event.code);
   return { href: lockedHref };

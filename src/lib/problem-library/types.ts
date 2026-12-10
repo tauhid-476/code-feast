@@ -30,6 +30,7 @@ export type LibraryProblem = {
   difficulty: LibraryDifficulty;
   statementMd: string;
   sampleCases: [LibrarySampleCase, LibrarySampleCase];
+  hiddenCases?: LibrarySampleCase[];
   starters: Record<Language, StarterPairInput>;
   figures?: LibraryFigureSpec[];
 };
@@ -55,6 +56,7 @@ export type LibraryProblemSummary = {
     variables: TestCaseVariable[];
   }>;
   languages: Language[];
+  hiddenCaseCount?: number;
   figures: Array<{
     route: string;
     width: number;

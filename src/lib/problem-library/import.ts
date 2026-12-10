@@ -13,6 +13,14 @@ import { getProblem, type ProblemSummary } from "@/lib/problems/queries";
 import { getLibraryProblem, type LibraryProblemEntry } from "./catalog";
 import { normalizeProblemTitle } from "./types";
 
+function defaultPointsForDifficulty(difficulty: string): number {
+  const normalized = difficulty.trim().toLowerCase();
+  if (normalized === "easy") return 100;
+  if (normalized === "medium") return 200;
+  if (normalized === "hard") return 300;
+  return 100;
+}
+
 /**
  * Imports one or more Library Problems into a draft Event as standalone
  * Problems (statement, two Sample Test Cases, and all three language Starter
@@ -102,6 +110,7 @@ export async function importLibraryProblems(
           position: nextPosition,
           title: entry.title,
           difficulty: entry.difficulty,
+          points: defaultPointsForDifficulty(entry.difficulty),
           statementMd: entry.statementMd,
         })
         .returning({ id: problems.id });
@@ -109,15 +118,26 @@ export async function importLibraryProblems(
       nextPosition += 1;
       ids.push(row.id);
 
-      await tx.insert(testCases).values(
-        entry.sampleCases.map((sampleCase, index) => ({
+      const allTestCases = [
+        ...entry.sampleCases.map((sampleCase, index) => ({
           problemId: row.id,
           position: index + 1,
           input: sampleCase.input,
           expectedOutput: sampleCase.expectedOutput,
           variables: sampleCase.variables,
+          isHidden: false,
         })),
-      );
+        ...(entry.hiddenCases ?? []).map((hiddenCase, index) => ({
+          problemId: row.id,
+          position: entry.sampleCases.length + index + 1,
+          input: hiddenCase.input,
+          expectedOutput: hiddenCase.expectedOutput,
+          variables: hiddenCase.variables,
+          isHidden: true,
+        })),
+      ];
+
+      await tx.insert(testCases).values(allTestCases);
 
       await tx.insert(problemStarters).values(
         LANGUAGES.map((language) => ({
