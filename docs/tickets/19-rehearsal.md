@@ -2,7 +2,7 @@
 
 **What to build:** A full fake contest on the deployed app proves the four failure modes that only a live run reveals: an elimination and its reversal, a synchronized Run burst, a laptop closed past the Deadline, and every Harness actually calling its signed function. The outcome is a written record of what broke and a confirmed decision on whether the sandbox pool is trustworthy enough for the real Event.
 
-**Blocked by:** 15: Reinstate and deadline reopen; 17: Re-run a submission; 18: Production deploy
+**Blocked by:** 15: Reinstate and deadline reopen; 17: Re-grade a submission; 18: Production deploy
 
 **Status:** ready-for-agent
 

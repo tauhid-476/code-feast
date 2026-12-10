@@ -1,6 +1,6 @@
 # Code Feast
 
-A platform for running one live DSA contest: an organizer authors an event and its problems, participants solve them under a shared clock, and the organizer judges the submitted code by hand.
+A platform for running one live DSA contest: an organizer authors an event and its problems, participants solve them under a shared clock, submissions are auto-graded against hidden test cases, and the organizer overrides verdicts and publishes the leaderboard.
 
 ## Language
 
@@ -29,7 +29,7 @@ The curated, read-only catalog of standard DSA problems grouped by topic that an
 _Avoid_: Question bank, problem bank, seed list, preset catalog
 
 **Library Problem**:
-One entry in the Problem Library, bundling a statement, optional bundled diagrams, two sample test cases, and starter code plus a harness for all three languages; importing it copies an independent Problem into the event.
+One entry in the Problem Library, bundling a statement, optional bundled diagrams, two sample test cases, hidden test cases, and starter code plus a harness for all three languages; importing it copies an independent Problem into the event.
 _Avoid_: Curated question, template problem, preset
 
 **Figure**:
@@ -38,7 +38,11 @@ _Avoid_: Image, diagram, picture, illustration, asset
 
 **Sample Test Case**:
 An input/expected-output pair shown to participants so they can self-check. It carries no score and does not affect the outcome.
-_Avoid_: Hidden test, judge case, official test
+_Avoid_: Demo test, example test
+
+**Hidden Test Case**:
+An input/expected-output pair never shown to participants. Every problem carries at least one, and a submission runs against them on submit to produce the automatic verdict and score.
+_Avoid_: Judge case, secret test, official test
 
 **Lobby**:
 The participant's view of an event before its clock starts: joined and identified, with no problem content visible.
@@ -72,9 +76,21 @@ _Avoid_: Warning, flag, infraction, penalty
 The lockout caused by a third strike. The submission is kept and stays visible to the organizer, who may still judge it or reinstate the participant.
 _Avoid_: Disqualification, ban, kick, DQ
 
-**Shortlist**:
-An organizer's private mark on a participant whose submission is worth revisiting while judging.
-_Avoid_: Star, favourite, pick, bookmark
+**Verdict**:
+The automatic or organizer-assigned outcome for one submitted snippet: accepted, partial, or rejected. It drives the awarded points and the leaderboard.
+_Avoid_: Grade, mark, result, status
+
+**Auto-grade**:
+The server-side job that runs every submitted snippet against a problem's hidden test cases on submit and writes the verdict, points, and hidden pass counts.
+_Avoid_: Judge, score, evaluate
+
+**Re-grade**:
+An organizer-triggered second auto-grade of one frozen snippet against the hidden suite. It clears a failed job but never overwrites an organizer verdict.
+_Avoid_: Re-run, retry, rejudge
+
+**Leaderboard**:
+The ranked table of participants by official score, then finish time. It is organizer-only until published.
+_Avoid_: Scoreboard, rankings, standings
 
 **Deadline**:
 The single wall-clock instant at which every participant's event ends. Derived from the organizer's start action plus the event duration, and owned by the server.

@@ -1,5 +1,7 @@
 # Judging is human; the sample cases carry no score
 
+**Status: superseded by [ADR 0008](0008-auto-grading-and-leaderboard.md).** Kept as the record of the original scope decision.
+
 The platform stores code, not results. Sample test cases exist so a participant can check their own work, and nothing about them — pass count, attempt count, timing — contributes to who wins. The organizer reads each submission and announces a winner outside the app.
 
 This is a deliberate scope boundary, and it is the reason the rest of the system stays small. Automated scoring would force hidden test cases, per-problem submissions, partial credit, tie-breaking, and a scoring model the organizer would then have to argue with. A club event with five problems and fifty participants does not need a judge; it needs a clean reading surface.

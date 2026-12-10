@@ -26,7 +26,7 @@
 - **Zero Cold-Start Bursts**: Eliminates per-request container creation overhead through an atomic PostgreSQL-backed worker pool.
 - **Cheating-Resistant**: Intercepts clipboard events, enforces fullscreen, flags window blurring, and verifies integrity via server-side heartbeats.
 - **Server-Owned Authority**: Eliminates client clock drift and tampering with lazy deadline reconciliation.
-- **Human-in-the-Loop Review**: Organizers review code, inspect strike timelines, and re-run submissions directly against test cases.
+- **Auto-Graded, Human-Overridable**: Every submission runs against hidden test cases in the sandbox; organizers inspect strike timelines, override verdicts, re-grade failed runs, and publish a live leaderboard.
 
 ---
 
@@ -37,6 +37,7 @@
 - **Per-Language Starters & Hidden Harnesses**: Clean function signatures presented to participants, while hidden server-side harnesses handle `stdin` parsing and stdout formatting.
 - **Continuous Auto-Save**: Real-time draft persistence so participants can switch between problems or recover from browser crashes seamlessly.
 - **Sample Test Case Evaluation**: Instant run feedback with per-case diff comparison (Input, Expected vs. Actual, `stderr`, execution time, and exit codes).
+- **Automatic Grading**: On submit, every non-empty snippet is graded against the problem's hidden test cases with batched sandbox runs, producing an accepted / partial / rejected verdict and points.
 
 ### 🛡️ Anti-Cheat Supervision Engine
 - **Clipboard & Interaction Guarding**: Blocks paste actions via keyboard (`Ctrl/Cmd+V`), right-click context menu, middle-click, and drag-and-drop. Copying out is permitted.
@@ -56,10 +57,11 @@
 - **Asynchronous Replenishment**: Short pools are replenished in the background using Next.js `waitUntil` without blocking user requests.
 
 ### 📊 Organizer Authoring & Review Suite
-- **Problem Authoring**: Full Markdown problem statements, constraints, difficulty tagging, and sample cases.
+- **Problem Authoring**: Full Markdown problem statements, constraints, difficulty tagging, sample cases, and hidden cases for automatic grading.
 - **Statement Figures**: S3-compatible object storage integration for uploading problem diagrams, graphs, and tree structures.
 - **Pre-Flight Test Panel**: Organizers can test solutions against custom harnesses before taking an event live.
-- **Review Dashboard**: Filterable contestant roster showing join times, lockout reasons, strike logs, code tabs per problem, and a one-click **Shortlist** star.
+- **Review Dashboard**: Filterable contestant roster showing join times, lockout reasons, strike logs, grading failures, code tabs per problem, hidden pass counts, verdict overrides, and one-click re-grading.
+- **Leaderboard**: Competition ranking by score, then finish time, with an organizer-only view until published to participants.
 
 ---
 
@@ -97,8 +99,8 @@
       ▼
 [ Review Dashboard ]
   - Inspect contestant code
-  - Re-run submissions
-  - Shortlist candidates
+  - Re-grade against hidden tests
+  - Publish the leaderboard
 ```
 
 ---
@@ -124,7 +126,7 @@
 ```
 code-feast/
 ├── docs/
-│   ├── adr/               # Architecture Decision Records (0001-0005)
+│   ├── adr/               # Architecture Decision Records (0001-0008)
 │   ├── deploy.md          # Production deployment runbook & environment manifest
 │   ├── tickets/           # 20 feature delivery specs and validation records
 │   └── verify-deploy.md   # Deployment verification checklist
@@ -141,7 +143,8 @@ code-feast/
 │       ├── db/            # Drizzle client, pool configuration, and schema
 │       ├── figures/       # S3 object storage integration for figures
 │       ├── problems/      # Problem management and code coverage checks
-│       ├── review/        # Submission queries and re-run pipelines
+│       ├── review/        # Submission queries, verdicts, and re-grade pipeline
+│       ├── grading/       # Hidden-test grading queue
 │       ├── runner/        # E2B sandbox manager and Postgres worker pool
 │       └── violations/    # Strike tracking, deduplication, and logging
 ├── tests/                 # Vitest integration test suite

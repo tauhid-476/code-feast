@@ -1,8 +1,8 @@
 # Code Feast — Specification
 
-A platform for running one live DSA contest. An organizer authors an event and its problems, shares a join code, starts a shared clock, and participants solve problems in a LeetCode-style editor under anti-cheat supervision. Judging is done by a human reading the submitted code.
+A platform for running one live DSA contest. An organizer authors an event and its problems, shares a join code, starts a shared clock, and participants solve problems in a LeetCode-style editor under anti-cheat supervision. Submissions are auto-graded against hidden test cases, and the organizer can override any verdict or re-grade a failed run before publishing the leaderboard.
 
-Decisions referenced: `docs/adr/0001`–`0005`. Vocabulary: `GLOSSARY.md`.
+Decisions referenced: `docs/adr/0001`–`0008`. Vocabulary: `GLOSSARY.md`.
 
 ---
 
@@ -10,7 +10,7 @@ Decisions referenced: `docs/adr/0001`–`0005`. Vocabulary: `GLOSSARY.md`.
 
 One organizer, one event at a time, 30–60 participants, 4–6 problems, ~90 minutes, three languages (Python 3, Java, C++), desktop only.
 
-The system does four things: authoring, entry, solving under a clock, and reviewing submissions. It does not score anything.
+The system does five things: authoring, entry, solving under a clock, auto-grading submissions against hidden test cases, and reviewing/publishing results.
 
 ---
 
@@ -18,7 +18,7 @@ The system does four things: authoring, entry, solving under a clock, and review
 
 | Actor | How they are identified | What they can do |
 |---|---|---|
-| Organizer | Neon Auth account whose selected role in `user_roles` is `organizer` | Create events, configure an E2B API key, author problems, start/extend/end, reinstate, review submissions, shortlist |
+| Organizer | Neon Auth account whose selected role in `user_roles` is `organizer` | Create events, configure an E2B API key, author problems, start/extend/end, reinstate, review and grade submissions, re-grade a failed run, publish the leaderboard |
 | Participant | Neon Auth account whose selected role in `user_roles` is `participant` (default) | Join with a code, solve, run, submit |
 
 Users choose their role (`Participant` or `Organizer`) when signing up or signing in. An organizer cannot join any event while acting as an organizer, and a user cannot join an event they created even after switching roles. There is exactly one organizer role.
@@ -58,6 +58,7 @@ Title, duration in minutes. Generates a 6-character uppercase alphanumeric join 
 - **Starter code per language**: a full file containing the signed function (e.g. `def two_sum(nums, target)`) that the participant sees.
 - **Harness per language**: hidden snippet appended server-side after the participant's code at run time. Carries the stdin parsing and the call. Not shown to participants, not marked read-only to the organizer, never included in a submission.
 - **Sample test cases**: exactly two per problem (input text, expected output text). Shown to participants with the statement.
+- **Hidden test cases**: at least one per problem (input text, expected output text). Never shown to participants; every submission runs against them on submit to produce the automatic verdict and score. A problem cannot be saved without one.
 - **Figures** (optional): a picture uploaded to object storage and referenced from the statement as `/api/figures/<id>`, for graph, tree and linked-list problems. PNG, JPEG or WebP, 2MB each, six per problem. Display-only: never part of a sample's input, never reaching the harness or the runner. A remote image URL is not rendered as an image.
 - Reordering by position.
 
@@ -68,10 +69,11 @@ A **Test this problem** panel per problem per language: paste a reference soluti
 Start event · Extend +10 · End now. Plus a health strip: participants joined / solving / locked, sandbox pool ready count, time remaining.
 
 ### 4.5 Review
-Per event, a table: display name, email, status, joined at, locked out at, reason, elapsed, strikes.
-Click a row: one tab per problem showing the submitted language and code, read-only, plus a **Run** button that executes that submitted code against the samples. Strike log below, including blocked (uncounted) attempts. A **Shortlist** star per participant.
+Per event, a table over every participant: display name, email, status, joined at, locked out at, reason, elapsed, strikes, and whether auto-grading failed for any of their snippets. Sort by earliest submitted or grading-failed first; filter by status.
 
-No live view of in-progress code. No winner field.
+Click a row: one tab per problem showing the submitted language and code, read-only, the automatic verdict with hidden pass counts, and the strike log below, including blocked (uncounted) attempts. The organizer can override a verdict and points with review notes, or **re-grade** the frozen code against the problem's hidden test cases. Re-grading never overwrites a manual verdict.
+
+No live view of in-progress code. No winner field: the leaderboard is the result.
 
 ---
 
@@ -83,7 +85,7 @@ No live view of in-progress code. No winner field.
 4. **Start gate** — when the event goes `live`, the lobby shows a single primary action: **Enter fullscreen**. The Contest view is unreachable without it, because fullscreen requires a user gesture.
 5. **Contest** — split pane. Left: problem list and statement. Right: language selector, Monaco editor, **Run**, and the global **Submit** in the top right.
 6. **Run** — executes the current code against both sample cases. Shows per-case pass/fail with actual vs expected and compile output. Never recorded as a submission, no attempt limit besides rate limiting.
-7. **Submit** — confirmation ("This ends your contest and cannot be undone"). Locks out with reason `submitted`.
+7. **Submit** — confirmation ("This ends your contest and cannot be undone"). Locks out with reason `submitted` and queues every non-empty snippet for auto-grading against the hidden test cases.
 8. **Locked** — terminal screen: submitted, reason, elapsed. Code is no longer viewable or editable.
 
 Code is autosaved; closing the tab is not the same as submitting, but it is also not a way to escape — the deadline still locks them out.
@@ -133,7 +135,7 @@ Explicitly out of scope, and stated as such rather than faked: devtools, screen 
 
 **Rate limit:** one in-flight run per participant, minimum 2s between runs. If no sandbox is claimable within 20s, return 503 with "The runner is busy, try again in a moment." The clock never pauses.
 
-**Response shape** (identical for participants and for the organizer's test panel and re-runs):
+**Response shape** (identical for participants, the organizer's test panel, and re-grades):
 ```ts
 {
   compileError: string | null,
@@ -147,6 +149,19 @@ Explicitly out of scope, and stated as such rather than faked: devtools, screen 
 }
 ```
 
+### 7.1 Auto-grading hidden test cases
+On submit, every non-empty snippet is queued in `grading_jobs` and graded outside the request against its problem's hidden test cases through the same harness. Grading is batched into one sandbox run per drain, so a 60-person submission burst costs a handful of executions rather than one per snippet.
+
+- The queue is drained by `POST /api/events/[id]/grading/drain`, which claims rows with `FOR UPDATE SKIP LOCKED` under a 2-minute lease, retries a failed job up to three times, and marks it `failed` after that.
+- Verdict: every hidden case passing is `accepted` for full points; some passing is `partial` for the rounded share of points; none, or a compile error, is `rejected` for zero.
+- The result is written to `submission_snippets` with `hidden_passed`, `hidden_total`, `graded_by = 'auto'`, and `grading_error`. `graded_by = 'organizer'` is never overwritten by auto-grading or re-grading.
+- The organizer sees a live progress bar while the queue drains, and a "Grading failed" indicator on the roster for jobs that exhausted their attempts. **Re-grade** runs the frozen code against the hidden suite again and records the automatic verdict, clearing the failure.
+
+### 7.2 Leaderboard
+The leaderboard is computed from participant status, frozen submissions, and snippet verdicts. Ranking is: non-eliminated before eliminated, scored before unscored, then total score descending, finish time (submission lock time minus event start) ascending, solved count descending, and a stable tiebreak by join time, display name, and participant id. Standard competition ranking (1, 2, 2, 4) applies.
+
+The organizer can publish it (`events.leaderboard_public`); until then it is organizer-only. The public projection strips email, strikes, review notes, hidden counts, and manual-vs-auto provenance, and only shows snippets from problems still in the event.
+
 ---
 
 ## 8. Data model
@@ -158,14 +173,17 @@ user_roles(user_id, role, e2b_api_key, created_at, updated_at)
   role ∈ {organizer, participant}
 
 events(id, title, code, status, duration_minutes,
-       starts_at, deadline_at, ended_at, created_by, created_at)
+       starts_at, deadline_at, ended_at, created_by,
+       leaderboard_public, created_at)
 
-problems(id, event_id, position, title, difficulty, statement_md, created_at)
+problems(id, event_id, position, title, difficulty, points,
+         statement_md, created_at)
 
 problem_starters(id, problem_id, language, starter_code, harness_code)
   unique(problem_id, language)
 
-test_cases(id, problem_id, position, input, expected_output)
+test_cases(id, problem_id, position, input, expected_output, variables, is_hidden)
+  unique(problem_id, position); at least one is_hidden per problem
 
 problem_figures(id, problem_id, storage_key, content_type, bytes,
                 width, height, state, created_at)
@@ -173,7 +191,8 @@ problem_figures(id, problem_id, storage_key, content_type, bytes,
 
 participants(id, event_id, user_id, display_name, email,
              status, joined_at, locked_at, lockout_reason,
-             strikes, shortlisted, active_session_id, last_seen_at)
+             strikes, active_session_id, last_seen_at,
+             run_in_flight_at, last_run_at)
   unique(event_id, user_id)
 
 drafts(id, participant_id, problem_id, language, code, updated_at)
@@ -182,7 +201,14 @@ drafts(id, participant_id, problem_id, language, code, updated_at)
 submissions(id, participant_id, locked_at, reason, created_at)
   unique(participant_id)
 
-submission_snippets(id, submission_id, problem_id, language, code)
+submission_snippets(id, submission_id, problem_id, language, code,
+                    verdict, awarded_points, review_notes, reviewed_at,
+                    hidden_passed, hidden_total, graded_by, grading_error)
+  unique(submission_id, problem_id); graded_by ∈ {auto, organizer}
+
+grading_jobs(id, event_id, submission_id, snippet_id, status, attempts,
+             locked_at, last_error, created_at, completed_at)
+  unique(snippet_id); status ∈ {queued, running, done, failed}
 
 violations(id, participant_id, kind, counted, created_at)
 ```
@@ -208,11 +234,14 @@ Statuses: `participants.status ∈ {joined, solving, locked_out}`; `lockout_reas
 /admin/events
 /admin/events/[id]                     authoring: problems, starters, harnesses, tests
 /admin/events/[id]/live                start / extend / end / health
+/admin/events/[id]/review              roster, submission review, re-grade, publish
+/admin/events/[id]/leaderboard
 /admin/events/[id]/submissions
 /admin/events/[id]/submissions/[pid]
+/e/[code]/leaderboard                  public once published
 ```
 
-Server actions for mutations; route handlers for `/api/auth/[...path]`, `/api/run`, `/api/draft`, `/api/violation`, `/api/heartbeat`, `/api/figures`, `/api/figures/[id]/confirm`, `/api/figures/[id]`.
+Server actions for mutations; route handlers for `/api/auth/[...path]`, `/api/run`, `/api/draft`, `/api/violation`, `/api/heartbeat`, `/api/events/[id]/grading/drain`, `/api/figures`, `/api/figures/[id]/confirm`, `/api/figures/[id]`.
 
 ---
 
@@ -235,7 +264,7 @@ Server actions for mutations; route handlers for `/api/auth/[...path]`, `/api/ru
 
 ## 11. Non-goals
 
-Leaderboard, automated scoring, plagiarism or AI detection, mobile participant UI, email notifications, event templates or cloning, multiple organizer roles, per-problem timers, partial credit, discussions, editor themes or vim mode, CSV export, devtools or second-device detection.
+Leaderboard history across events, plagiarism or AI detection, mobile participant UI, email notifications, event templates or cloning, multiple organizer roles, per-problem timers, submissions per problem beyond one frozen contest submission, discussions, editor themes or vim mode, CSV export, devtools or second-device detection.
 
 ---
 
@@ -245,7 +274,7 @@ Leaderboard, automated scoring, plagiarism or AI detection, mobile participant U
 2. Lobby, join code, shared clock, lockout reconciliation, terminal screen.
 3. E2B template, sandbox pool, harness assembly, Run.
 4. Anti-cheat: editor locks, strike recording, heartbeat, elimination, reinstate.
-5. Review dashboard, shortlist, re-run.
+5. Auto-grading against hidden test cases, the grading queue, review and override, re-grade, and the leaderboard.
 6. Rehearsal: a full fake contest with three accounts, one deliberate elimination, one deliberate runner-limit test, one laptop-sleep test. Then one week of buffer before the real event.
 
 ---

@@ -222,8 +222,8 @@ Deployed all remaining contest features from `feat/live-contest` to production:
   - Ticket 13: Counted strikes, alt-tab deduplication, and heartbeat background monitoring
   - Ticket 14: Duplicate session detection, per-tab session isolation, active takeover and read-only older tab
   - Ticket 15: Organizer participant reinstatement and event deadline reopening (+10 min)
-  - Ticket 16: Review dashboard, participant submissions list, and shortlist tagging
-  - Ticket 17: Organizer submission reading aid (re-running submitted code in live runner sandbox)
+  - Ticket 16: Review dashboard and participant submission list
+  - Ticket 17: Organizer re-grade of submitted code against hidden test cases
 - Database schema verified against production: `npm run db:migrate` completed cleanly (no unapplied migrations).
 - Typecheck, ESLint, Next.js build, and server-only bundle leak tests all pass green.
 - Verified live over HTTPS:

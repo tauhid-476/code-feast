@@ -24,7 +24,7 @@ Implemented on `ticket/07-join-and-lobby`.
 - `src/lib/participants/queries.ts` — **the loader ticket 08 must extend**:
   - `loadParticipantContext(code: string, userId: string, options?: { now?: Date }): Promise<ParticipantContext | null>`
   - `ParticipantContext = { event: EventSummary; participant: Participant | null }`
-  - `Participant = { id, eventId, userId, displayName, email, status, joinedAt, lockedAt, lockoutReason, strikes, shortlisted }`
+  - `Participant = { id, eventId, userId, displayName, email, status, joinedAt, lockedAt, lockoutReason, strikes }`
   - Returns `null` when no event carries the code, and `{ participant: null }` when the viewer has not joined. Because ended codes can be reused, a row already belonging to this user wins over the newest match.
   - `reconcileDeadline` is private and runs on every load: at or past `deadline_at`, an unlocked participant is set to `locked_out` with `lockout_reason = 'deadline'` and `locked_at = deadline_at` (never "when noticed"), guarded by `status <> 'locked_out'` so a `submitted`/`eliminated` lockout is never overwritten. Ticket 08 extends this function/file for start/extend/end; keep the same entry point so pages cannot bypass reconciliation.
 - `src/lib/participants/routes.ts` — `lobbyDestination(context)` and `contestDestination(context)` return a URL or `null` ("stay"). Both pages use them so the gates cannot drift. Lobby: no entry → `/join`; locked → `/e/code/locked`; live → `/e/code/contest`; ended → `/e/code/locked`; draft → stay. Contest: no entry → `/join`; locked → `/locked`; ended → `/locked`; not live → lobby; live → stay.

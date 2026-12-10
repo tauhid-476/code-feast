@@ -9,7 +9,7 @@
 - [x] Each Problem, per language, has a "Test this problem" panel that accepts a reference solution and runs it against that Problem's two Sample Test Cases.
 - [x] The Harness is appended server-side at run time; the Organizer pastes only their solution, never the Harness.
 - [x] The response carries compile error, timeout flag, sandbox error, and per-case index, input, expected, actual, stderr, exit code, duration, and pass.
-- [x] The Organizer's test panel, a Participant's Run, and a later re-run all receive this identical response shape.
+- [x] The Organizer's test panel and a Participant's Run receive this identical response shape.
 - [x] Limits are Python/C++ 3s and 256MB per case, Java 6s and 512MB, compile 15s, and stdout truncated at 64KB.
 - [x] Input is delivered on stdin and expected output is compared after trimming trailing whitespace on both sides.
 - [x] Both Sample Test Cases always run, even when the first one fails.
@@ -82,8 +82,8 @@ type RunResult = {
   code and rendered by the route layer. They are not part of `RunResult`.
 - Call it as `runAgainstSamples({ problemId, language, code }, { provider })`.
   Participants' ticket should add its own identity/rate-limit gate and call the
-  same function; ticket 17 re-runs with the submitted code through the same
-  function. Do not add a second result shape.
+  same function. Ticket 17's re-grade uses the hidden-suite path instead. Do
+  not add a second result shape for Run.
 
 ### Commands and limits
 

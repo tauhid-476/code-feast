@@ -13,6 +13,6 @@ Previously, Organizer accounts were gated behind `ADMIN_EMAILS`, `SUPER_ADMIN_EM
 ## Consequences
 
 - `ADMIN_EMAILS`, `SUPER_ADMIN_EMAILS`, `approved_organizers`, and `/admin/organizers` are retired.
-- `startEvent` and all sandbox execution paths (`resolveProviderForEvent`, `testProblem`, `rerunSubmission`, participant `Run`) fail closed if the event owner has no `e2b_api_key`.
+- `startEvent` and all sandbox execution paths (`resolveProviderForEvent`, `testProblem`, hidden-suite re-grade, participant `Run`) fail closed if the event owner has no `e2b_api_key`.
 - Because a user can switch roles at `/sign-in`, `joinEventByCode` checks both the caller's current role (`organizer` cannot join) and event ownership (`event.createdBy === userId` cannot join their own event).
 - Updating or removing an organizer's E2B API key marks existing ready `runner_pool` sandboxes for their events dead so stale sandboxes from a prior key are not reused.

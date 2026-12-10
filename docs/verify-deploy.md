@@ -41,9 +41,9 @@ Checked against <https://code-feast-chi.vercel.app> with real HTTP requests.
 | Migrations | `npm run db:migrate` against the production branch: 2 migrations recorded in `drizzle.__drizzle_migrations`, 10 tables in `public`. The second adds `participants.run_in_flight_at` and `participants.last_run_at` (ticket 10). |
 | Current deployment | Tickets 13–17 deployed to <https://code-feast-chi.vercel.app> (`dpl_7N4CDtxvFE41nXiuKnQ7qQfTXj4N`); anonymous `POST /api/violation` and `POST /api/heartbeat` answer `401 {"error":"Sign in first."}`, and all features are live. |
 | No secret in the browser bundle | Covered by `tests/ticket-18-server-only-boundary.test.ts`, plus the `grep` in `docs/deploy.md` §1. |
-| Review dashboard & shortlist | Covered by `tests/ticket-16-review-dashboard-and-shortlist.test.ts` (10 tests) and `/admin/events/[id]/review`. |
+| Review dashboard | Covered by `tests/ticket-16-review-dashboard.test.ts` and `/admin/events/[id]/review`. |
 | Reinstate & deadline reopen | Covered by `tests/ticket-15-reinstate-and-deadline-reopen.test.ts` (12 tests) and `tests/ticket-08-start-and-shared-clock.test.ts`. |
-| Re-run a submission | Covered by `tests/ticket-17-re-run-a-submission.test.ts` (16 tests) and `/admin/events/[id]/review`. |
+| Re-grade a submission | Covered by `tests/ticket-17-regrade-a-submission.test.ts` and `/admin/events/[id]/review`. |
 
 ### One thing that had to be fixed
 
@@ -231,11 +231,11 @@ return after it. The first page load locks you at the Deadline itself — the
 locked screen says **Deadline**, and the recorded submission is the last
 autosaved code, not an empty one or the code from before your last edits.
 
-### 7. Review the submission and Re-run
+### 7. Review the submission and Re-grade
 
-Back as the Organizer, open the review view (`/admin/events/<ID>/review`). The submissions are listed with their participant details, strikes, elapsed time, and shortlist toggle.
+Back as the Organizer, open the review view (`/admin/events/<ID>/review`). The submissions are listed with their participant details, strikes, elapsed time, and grading status.
 
-**A working Re-run looks like:** In the participant detail panel, selecting any problem with submitted code renders a **Run submitted code** action under a **Reading aid** banner stating plainly: *Reading aid — runs code against sample test cases and produces no verdict or score.* Clicking it executes the submitted snippet against the real problem harness and sample cases. The results render inline showing per-case pass/fail, expected vs actual outputs, execution time, and any compile or runtime stderr. A re-run never modifies participant status, drafts, submissions, or strikes. If the runner pool is busy, an inline error banner informs the organizer without crashing or dismissing the review screen. Problems with no submitted code state *No code submitted for this problem.* and do not offer a run button.
+**A working Re-grade looks like:** In the participant detail panel, selecting any problem with submitted code renders a **Re-grade** action under a **Hidden tests** banner explaining that it runs the frozen code against the problem's hidden test cases and records the automatic verdict. Clicking it shows the verdict, awarded points, per-case hidden status, and any compile output. Re-grading never overwrites a manual organizer verdict, and a manual verdict disables the action. If the runner pool is busy, an inline error banner informs the organizer without crashing or dismissing the review screen. Problems with no submitted code state *No code submitted for this problem.* and do not offer a re-grade button.
 
 ### 8. Fullscreen
 
