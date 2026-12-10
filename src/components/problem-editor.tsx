@@ -474,7 +474,7 @@ export function ProblemEditor({
                 <div>
                   <h3 className="label">Test cases</h3>
                   <p className="mt-1 text-sm text-muted-foreground">
-                    First two are visible samples on every participant Run. Add extra hidden test cases for automatic grading on submit.
+                    First two are visible samples on every participant Run. Add at least one hidden test case — it is required, and it is what automatic grading on submit runs.
                   </p>
                 </div>
                 <Button
@@ -485,9 +485,16 @@ export function ProblemEditor({
                   className="gap-1 text-xs"
                 >
                   <Plus className="size-3" />
-                  <span>Add test case</span>
+                  <span>Add hidden test case</span>
                 </Button>
               </div>
+
+              {testCasesState.every((testCase) => !testCase.isHidden) ? (
+                <p className="text-xs text-destructive">
+                  At least one hidden test case is required. The problem cannot
+                  be saved without one.
+                </p>
+              ) : null}
 
               <div className="grid gap-3 lg:grid-cols-2">
                 {testCasesState.map((tc, caseIndex) => {

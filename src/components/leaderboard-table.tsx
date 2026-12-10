@@ -93,15 +93,10 @@ function MatrixCell({
     );
   }
 
-  const pendingLabel =
-    cell.samplesPassed !== null && cell.samplesTotal !== null
-      ? `${cell.samplesPassed}/${cell.samplesTotal} samples`
-      : "Submitted";
-
   return (
     <div className="inline-flex flex-col items-center">
       <span className="inline-flex items-center rounded border border-sky-600/30 px-2 py-0.5 text-[11px] font-medium text-sky-700 dark:border-sky-400/30 dark:text-sky-300">
-        {pendingLabel}
+        Submitted
       </span>
       <GradingMeta cell={cell} />
     </div>
@@ -170,12 +165,8 @@ export function LeaderboardTable({
                     <span className="mono tabular text-sm font-semibold text-foreground">
                       #{row.rank}
                     </span>
-                  ) : row.reviewStatus === "complete" ? (
-                    <span className="mono text-xs text-muted-foreground">—</span>
                   ) : (
-                    <Chip className="border-sky-600/30 text-sky-700 dark:border-sky-400/30 dark:text-sky-300">
-                      Pending Review
-                    </Chip>
+                    <span className="mono text-xs text-muted-foreground">—</span>
                   )}
                 </TableCell>
 

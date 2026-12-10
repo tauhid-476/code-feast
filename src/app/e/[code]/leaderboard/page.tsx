@@ -91,8 +91,7 @@ export default async function PublicEventLeaderboardPage({
             ) : null}
           </div>
           <p className="text-sm text-muted-foreground">
-            Ranked by official score, then finish time. Unreviewed entries are
-            ordered provisionally by sample cases passed.
+            Ranked by official score, then finish time.
           </p>
         </div>
 
@@ -126,9 +125,9 @@ export default async function PublicEventLeaderboardPage({
           </p>
         </Card>
         <Card className="p-4 backdrop-blur-none sm:opacity-100">
-          <p className="label">Reviewed</p>
+          <p className="label">Solved</p>
           <p className="mt-1 text-2xl font-semibold tabular text-green-700 dark:text-green-400">
-            {sanitized.summary.reviewedCount}
+            {sanitized.summary.solvedCount}
           </p>
         </Card>
       </div>

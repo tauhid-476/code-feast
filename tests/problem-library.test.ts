@@ -152,6 +152,7 @@ describe("Problem Library", () => {
             ],
           },
         ],
+        hiddenCases: [{ input: "[1]\n2", expectedOutput: "[]" }],
       },
     );
 

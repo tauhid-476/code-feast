@@ -25,7 +25,6 @@ import {
   type LeaderboardProblem,
   type LeaderboardRow,
   type LeaderboardSummary,
-  type ReviewStatus,
   type SnippetVerdict,
 } from "./leaderboard";
 
@@ -53,7 +52,7 @@ export type PublicLeaderboardCell = Omit<
 
 export type PublicLeaderboardRow = Omit<
   LeaderboardRow,
-  "email" | "strikes" | "shortlisted" | "cells"
+  "email" | "strikes" | "cells"
 > & {
   cells: Record<string, PublicLeaderboardCell>;
 };
@@ -122,7 +121,6 @@ async function buildLeaderboardFromEvent(
         joinedAt: participants.joinedAt,
         lockedAt: participants.lockedAt,
         strikes: participants.strikes,
-        shortlisted: participants.shortlisted,
         submissionId: submissions.id,
         submissionLockedAt: submissions.lockedAt,
         submissionReason: submissions.reason,
@@ -151,8 +149,6 @@ async function buildLeaderboardFromEvent(
             awardedPoints: submissionSnippets.awardedPoints,
             reviewNotes: submissionSnippets.reviewNotes,
             reviewedAt: submissionSnippets.reviewedAt,
-            samplesPassed: submissionSnippets.samplesPassed,
-            samplesTotal: submissionSnippets.samplesTotal,
             hiddenPassed: submissionSnippets.hiddenPassed,
             hiddenTotal: submissionSnippets.hiddenTotal,
             gradedBy: submissionSnippets.gradedBy,
@@ -172,7 +168,6 @@ async function buildLeaderboardFromEvent(
       joinedAt: row.joinedAt,
       lockedAt: row.lockedAt,
       strikes: row.strikes,
-      shortlisted: row.shortlisted,
     })),
     submissions: participantSubmissionRows
       .filter((row) => row.submissionId !== null && row.submissionLockedAt !== null)
@@ -291,8 +286,6 @@ export function sanitizePublicLeaderboard(
           verdict: cell.verdict,
           awardedPoints: cell.awardedPoints,
           maxPoints: cell.maxPoints,
-          samplesPassed: cell.samplesPassed,
-          samplesTotal: cell.samplesTotal,
           language: cell.language,
           reviewedAt: cell.reviewedAt,
         };
@@ -307,10 +300,6 @@ export function sanitizePublicLeaderboard(
         totalScore: row.totalScore,
         solvedCount: row.solvedCount,
         finishTimeSec: row.finishTimeSec,
-        provisionalSamplesPassed: row.provisionalSamplesPassed,
-        provisionalSamplesTotal: row.provisionalSamplesTotal,
-        nonEmptySnippetsCount: row.nonEmptySnippetsCount,
-        reviewStatus: row.reviewStatus as ReviewStatus,
         joinedAt: row.joinedAt,
         lockedAt: row.lockedAt,
         cells: sanitizedCells,

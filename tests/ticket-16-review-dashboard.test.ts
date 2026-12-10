@@ -3,9 +3,10 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/app/admin/events/[id]/review/actions", () => ({
-  toggleShortlistAction: vi.fn(),
-  setShortlistAction: vi.fn(),
   loadParticipantSubmissionAction: vi.fn(),
+  regradeSubmissionAction: vi.fn(),
+  setSnippetVerdictAction: vi.fn(),
+  toggleLeaderboardPublicAction: vi.fn(),
 }));
 import { eq } from "drizzle-orm";
 import {
@@ -21,7 +22,6 @@ import {
   type ParticipantSubmissionDetail,
   type ReviewParticipant,
 } from "@/lib/review/queries";
-import { setParticipantShortlist, toggleParticipantShortlist } from "@/lib/review/manage";
 import { ReviewDashboard } from "@/components/review-dashboard";
 import { db, useCleanDatabase } from "./helpers/db";
 import {
@@ -50,7 +50,7 @@ beforeEach(async () => {
   await insertUserRole(organizer.id, "organizer");
 });
 
-describe("Ticket 16: Review dashboard and shortlist", () => {
+describe("Ticket 16: Review dashboard", () => {
   describe("getReviewDashboard", () => {
     it("returns roster of participants with display name, email, status, lockout reasons, elapsed time, and strike count", async () => {
       const event = await insertEvent({
@@ -103,7 +103,7 @@ describe("Ticket 16: Review dashboard and shortlist", () => {
       expect(alice.lockoutReason).toBe("submitted");
       expect(alice.elapsedSeconds).toBe(45 * 60);
       expect(alice.strikes).toBe(0);
-      expect(alice.shortlisted).toBe(false);
+      expect(alice.gradingFailedCount).toBe(0);
 
       const bob = dashboard.participants.find((p) => p.id === p2.id)!;
       expect(bob.displayName).toBe("Bob Solver");
@@ -369,60 +369,6 @@ describe("Ticket 16: Review dashboard and shortlist", () => {
     });
   });
 
-  describe("setParticipantShortlist", () => {
-    it("persists the shortlisted mark and toggles it", async () => {
-      const event = await insertEvent({
-        createdBy: organizer.id,
-        code: "REV007",
-        status: "live",
-      });
-
-      const p = await insertParticipant(event.id, solver1, {
-        shortlisted: false,
-          activeSessionId: null,
-      });
-
-      // Mark shortlisted
-      const res1 = await setParticipantShortlist(actor, event.id, p.id, true);
-      expect(res1.shortlisted).toBe(true);
-
-      const [row1] = await db
-        .select()
-        .from(participants)
-        .where(eq(participants.id, p.id));
-      expect(row1.shortlisted).toBe(true);
-
-      // Unmark shortlisted
-      const res2 = await setParticipantShortlist(actor, event.id, p.id, false);
-      expect(res2.shortlisted).toBe(false);
-
-      const [row2] = await db
-        .select()
-        .from(participants)
-        .where(eq(participants.id, p.id));
-      expect(row2.shortlisted).toBe(false);
-
-      // Test toggle function
-      const res3 = await toggleParticipantShortlist(actor, event.id, p.id);
-      expect(res3.shortlisted).toBe(true);
-
-      const res4 = await toggleParticipantShortlist(actor, event.id, p.id);
-      expect(res4.shortlisted).toBe(false);
-    });
-
-    it("refuses non-organizers from toggling shortlist", async () => {
-      const event = await insertEvent({
-        createdBy: organizer.id,
-        code: "REV008",
-      });
-      const p = await insertParticipant(event.id, solver1);
-
-      await expect(
-        setParticipantShortlist(nonOrganizerActor, event.id, p.id, true),
-      ).rejects.toThrow(/organizer/i);
-    });
-  });
-
   describe("ReviewDashboard UI Component", () => {
     it("renders roster table with participants and strike log without any winner field", () => {
       const participantsList: ReviewParticipant[] = [
@@ -438,7 +384,7 @@ describe("Ticket 16: Review dashboard and shortlist", () => {
           lockedAt: addMinutes(startsAt, 30),
           elapsedSeconds: 1800,
           strikes: 0,
-          shortlisted: true,
+          gradingFailedCount: 0,
           activeSessionId: null,
         },
         {
@@ -453,7 +399,7 @@ describe("Ticket 16: Review dashboard and shortlist", () => {
           lockedAt: null,
           elapsedSeconds: null,
           strikes: 1,
-          shortlisted: false,
+          gradingFailedCount: 0,
           activeSessionId: null,
         },
       ];
@@ -520,9 +466,6 @@ describe("Ticket 16: Review dashboard and shortlist", () => {
       expect(html).toContain("Lost window focus (strike)");
       expect(html).toContain("Strike (counted)");
 
-      // Verify shortlist
-      expect(html).toContain("Shortlist");
-
       // Verify NO winner field anywhere
       expect(html.toLowerCase()).not.toContain("winner");
       expect(html.toLowerCase()).not.toContain("podium");
@@ -541,8 +484,8 @@ describe("Ticket 16: Review dashboard and shortlist", () => {
         lockedAt: null,
         elapsedSeconds: null,
         strikes: 0,
-        shortlisted: false,
-          activeSessionId: null,
+        gradingFailedCount: 0,
+        activeSessionId: null,
       };
 
       const detail: ParticipantSubmissionDetail = {

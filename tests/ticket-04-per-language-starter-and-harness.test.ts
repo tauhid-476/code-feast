@@ -35,6 +35,10 @@ const twoCases = [
   { input: "3 2 4\n6\n", expectedOutput: "1 2\n" },
 ];
 
+const hiddenCases = [
+  { input: "1 1 2 3\n3\n", expectedOutput: "0 2\n" },
+];
+
 const PYTHON_STARTER = `import sys
 
 
@@ -63,6 +67,7 @@ async function draftProblem() {
     title: "Two Sum",
     statementMd: "Find the pair.",
     sampleCases: twoCases,
+    hiddenCases,
   });
   return { event, problem };
 }
@@ -188,6 +193,7 @@ describe("per-language starter code and harness", () => {
       title: "Live problem",
       statementMd: "Statement.",
       sampleCases: twoCases,
+      hiddenCases,
     });
     // The event moves on after the problem was authored.
     await db

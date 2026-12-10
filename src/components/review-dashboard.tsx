@@ -1,11 +1,9 @@
 "use client";
 
-import { useEffect, useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
   ArrowRight,
-  Bookmark,
-  BookmarkCheck,
   BookOpen,
   Check,
   ChevronDown,
@@ -20,15 +18,13 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import {
-  toggleShortlistAction,
   loadParticipantSubmissionAction,
-  rerunSubmissionAction,
+  regradeSubmissionAction,
   setSnippetVerdictAction,
   toggleLeaderboardPublicAction,
 } from "@/app/admin/events/[id]/review/actions";
 import { GradingProgressBar } from "@/components/grading-progress-bar";
 import { ReviewCodeEditor } from "@/components/review-code-editor";
-import { RunResultView } from "@/components/run-result";
 import { Statement } from "@/components/statement";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -53,15 +49,15 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import type { ReviewStatus, SnippetVerdict } from "@/lib/contest/leaderboard";
+import type { SnippetVerdict } from "@/lib/contest/leaderboard";
 import type { GradingProgress } from "@/lib/grading/queue";
 import type {
   ParticipantSubmissionDetail,
   ProblemSnippet,
   ReviewParticipant,
 } from "@/lib/review/queries";
+import type { RegradeResult } from "@/lib/review/regrade";
 import { figureDimensionsMap } from "@/lib/figures/types";
-import type { RunResult } from "@/lib/runner/run";
 import { formatDuration } from "@/lib/time";
 import type { ViolationKind } from "@/lib/violations/kinds";
 
@@ -79,11 +75,7 @@ const REASON_LABELS: Record<string, string> = {
   eliminated: "Eliminated",
 };
 
-type SortByOption =
-  | "best_provisional"
-  | "official_rank"
-  | "unreviewed_first"
-  | "earliest_submitted";
+type SortByOption = "earliest_submitted" | "grading_failed_first";
 
 function compareNullableDateAsc(
   a: Date | string | null | undefined,
@@ -97,37 +89,6 @@ function compareNullableDateAsc(
   return ta - tb;
 }
 
-function compareNullableNumberAsc(
-  a: number | null | undefined,
-  b: number | null | undefined,
-): number {
-  const na = a ?? null;
-  const nb = b ?? null;
-  if (na === null && nb === null) return 0;
-  if (na === null) return 1;
-  if (nb === null) return -1;
-  return na - nb;
-}
-
-function reviewPriority(p: ReviewParticipant): number {
-  if (p.status !== "locked_out") return 3;
-  const status = p.reviewStatus ?? "pending";
-  if (status === "pending") return 0;
-  if (status === "partial") return 1;
-  return 2;
-}
-
-function summarizeRunCases(result: RunResult): { passed: number; total: number } | null {
-  if (result.sandboxError && result.cases.length === 0) return null;
-  if (result.cases.length > 0) {
-    return {
-      passed: result.cases.filter((c) => c.pass).length,
-      total: result.cases.length,
-    };
-  }
-  if (result.compileError) return { passed: 0, total: 2 };
-  return null;
-}
 
 function VerdictChip({ verdict }: { verdict: SnippetVerdict }) {
   if (verdict === "accepted") {
@@ -150,21 +111,71 @@ function VerdictChip({ verdict }: { verdict: SnippetVerdict }) {
   );
 }
 
-function ReviewStatusChip({ status }: { status: ReviewStatus }) {
-  if (status === "complete") {
-    return <Chip tone="success">Reviewed</Chip>;
-  }
-  if (status === "partial") {
-    return (
-      <Chip className="border-amber-600/30 text-amber-700 dark:border-amber-400/30 dark:text-amber-300">
-        Partial
-      </Chip>
-    );
-  }
+const REGRADE_STATUS_LABELS: Record<
+  RegradeResult["cases"][number]["status"],
+  string
+> = {
+  pass: "Pass",
+  fail: "Wrong answer",
+  tle: "Time limit",
+  rte: "Runtime error",
+  skipped: "Not run",
+};
+
+function RegradeResultView({ result }: { result: RegradeResult }) {
   return (
-    <Chip className="border-sky-600/30 text-sky-700 dark:border-sky-400/30 dark:text-sky-300">
-      Pending
-    </Chip>
+    <div className="flex flex-col gap-2">
+      <div className="flex flex-wrap items-center gap-2">
+        <VerdictChip verdict={result.verdict} />
+        <span className="mono tabular text-xs text-muted-foreground">
+          Hidden: {result.hiddenPassed}/{result.hiddenTotal} ·{" "}
+          {result.awardedPoints}/{result.maxPoints} pts
+        </span>
+      </div>
+
+      {result.compileError ? (
+        <Alert tone="warning" title="Compile error">
+          <pre className="mono whitespace-pre-wrap break-words text-xs">
+            {result.compileError}
+          </pre>
+        </Alert>
+      ) : null}
+
+      <ul className="divide-y divide-border/40 rounded-md border border-border">
+        {result.cases.map((testCase) => (
+          <li key={testCase.id} className="flex flex-col gap-1 px-3 py-2">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-medium text-foreground">
+                Case {testCase.position}
+              </span>
+              <Chip
+                tone={
+                  testCase.status === "pass"
+                    ? "success"
+                    : testCase.status === "fail" ||
+                        testCase.status === "rte"
+                      ? "danger"
+                      : "default"
+                }
+              >
+                {REGRADE_STATUS_LABELS[testCase.status]}
+              </Chip>
+            </div>
+            <details className="text-xs text-muted-foreground">
+              <summary className="cursor-pointer select-none">
+                Input and expected output
+              </summary>
+              <pre className="mt-1 whitespace-pre-wrap break-words mono">
+                {testCase.input}
+              </pre>
+              <pre className="whitespace-pre-wrap break-words mono">
+                → {testCase.expectedOutput}
+              </pre>
+            </details>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }
 
@@ -199,14 +210,12 @@ export function ReviewDashboard({
   initialParticipants,
   initialSelectedDetail = null,
   initialLeaderboardPublic = false,
-  maxScore = 0,
   initialGradingProgress,
 }: {
   eventId: string;
   initialParticipants: ReviewParticipant[];
   initialSelectedDetail?: ParticipantSubmissionDetail | null;
   initialLeaderboardPublic?: boolean;
-  maxScore?: number;
   initialGradingProgress?: GradingProgress;
 }) {
   const [participants, setParticipants] =
@@ -222,9 +231,8 @@ export function ReviewDashboard({
   const [isTogglingPublic, setIsTogglingPublic] = useState(false);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("all");
-  const [sortBy, setSortBy] = useState<SortByOption>("best_provisional");
+  const [sortBy, setSortBy] = useState<SortByOption>("earliest_submitted");
   const [isLoadingSubmission, setIsLoadingSubmission] = useState(false);
-  const [, startTransition] = useTransition();
 
   // Statistics
   const stats = useMemo(() => {
@@ -232,10 +240,10 @@ export function ReviewDashboard({
     let deadline = 0;
     let eliminated = 0;
     let inProgress = 0;
-    let shortlisted = 0;
+    let gradingFailed = 0;
 
     for (const p of participants) {
-      if (p.shortlisted) shortlisted += 1;
+      if (p.gradingFailedCount > 0) gradingFailed += 1;
       if (p.status === "locked_out") {
         if (p.lockoutReason === "submitted") submitted += 1;
         else if (p.lockoutReason === "deadline") deadline += 1;
@@ -251,7 +259,7 @@ export function ReviewDashboard({
       deadline,
       eliminated,
       inProgress,
-      shortlisted,
+      gradingFailed,
     };
   }, [participants]);
 
@@ -267,7 +275,7 @@ export function ReviewDashboard({
       if (!matchesSearch) return false;
 
       if (statusFilter === "all") return true;
-      if (statusFilter === "shortlisted") return p.shortlisted;
+      if (statusFilter === "grading_failed") return p.gradingFailedCount > 0;
       if (statusFilter === "submitted")
         return p.status === "locked_out" && p.lockoutReason === "submitted";
       if (statusFilter === "deadline")
@@ -280,48 +288,10 @@ export function ReviewDashboard({
     });
 
     return [...filtered].sort((a, b) => {
-      if (sortBy === "earliest_submitted") {
-        const lockedCmp = compareNullableDateAsc(a.lockedAt, b.lockedAt);
-        if (lockedCmp !== 0) return lockedCmp;
-        return compareNullableDateAsc(a.joinedAt, b.joinedAt);
+      if (sortBy === "grading_failed_first") {
+        const failedCmp = b.gradingFailedCount - a.gradingFailedCount;
+        if (failedCmp !== 0) return failedCmp;
       }
-
-      if (sortBy === "unreviewed_first") {
-        const prioCmp = reviewPriority(a) - reviewPriority(b);
-        if (prioCmp !== 0) return prioCmp;
-        const samplesCmp =
-          (b.provisionalSamplesPassed ?? 0) - (a.provisionalSamplesPassed ?? 0);
-        if (samplesCmp !== 0) return samplesCmp;
-        const lockedCmp = compareNullableDateAsc(a.lockedAt, b.lockedAt);
-        if (lockedCmp !== 0) return lockedCmp;
-        return compareNullableDateAsc(a.joinedAt, b.joinedAt);
-      }
-
-      // Both "best_provisional" and "official_rank" pin eliminated to the bottom
-      const aElim = a.lockoutReason === "eliminated";
-      const bElim = b.lockoutReason === "eliminated";
-      if (aElim !== bElim) return aElim ? 1 : -1;
-
-      const scoreCmp = (b.totalScore ?? 0) - (a.totalScore ?? 0);
-      if (scoreCmp !== 0) return scoreCmp;
-
-      if (sortBy === "official_rank") {
-        const finishCmp = compareNullableNumberAsc(
-          a.finishTimeSec,
-          b.finishTimeSec,
-        );
-        if (finishCmp !== 0) return finishCmp;
-        const solvedCmp = (b.solvedCount ?? 0) - (a.solvedCount ?? 0);
-        if (solvedCmp !== 0) return solvedCmp;
-      }
-
-      const samplesCmp =
-        (b.provisionalSamplesPassed ?? 0) - (a.provisionalSamplesPassed ?? 0);
-      if (samplesCmp !== 0) return samplesCmp;
-
-      const nonEmptyCmp =
-        (b.nonEmptySnippetsCount ?? 0) - (a.nonEmptySnippetsCount ?? 0);
-      if (nonEmptyCmp !== 0) return nonEmptyCmp;
 
       const lockedCmp = compareNullableDateAsc(a.lockedAt, b.lockedAt);
       if (lockedCmp !== 0) return lockedCmp;
@@ -350,98 +320,6 @@ export function ReviewDashboard({
     } finally {
       setIsTogglingPublic(false);
     }
-  }
-
-  function syncParticipantFromSnippets(
-    participantId: string,
-    snippets: ProblemSnippet[],
-  ) {
-    const activeSnippets = snippets.filter((s) => Boolean(s.snippetId));
-    const totalScore = activeSnippets.reduce(
-      (sum, s) => sum + (s.awardedPoints ?? 0),
-      0,
-    );
-    const solvedCount = activeSnippets.filter(
-      (s) => s.verdict === "accepted",
-    ).length;
-    const provisionalSamplesPassed = activeSnippets.reduce(
-      (sum, s) => sum + (s.samplesPassed ?? 0),
-      0,
-    );
-    const provisionalSamplesTotal = activeSnippets.reduce(
-      (sum, s) => sum + (s.samplesTotal ?? 0),
-      0,
-    );
-    const reviewedCount = activeSnippets.filter(
-      (s) => s.verdict && s.verdict !== "pending",
-    ).length;
-    const reviewStatus: ReviewStatus =
-      activeSnippets.length === 0
-        ? "complete"
-        : reviewedCount === 0
-          ? "pending"
-          : reviewedCount === activeSnippets.length
-            ? "complete"
-            : "partial";
-
-    setParticipants((prev) =>
-      prev.map((p) =>
-        p.id === participantId
-          ? {
-              ...p,
-              totalScore,
-              solvedCount,
-              provisionalSamplesPassed,
-              provisionalSamplesTotal,
-              reviewStatus,
-            }
-          : p,
-      ),
-    );
-  }
-
-  async function handleToggleShortlist(participantId: string, e?: React.MouseEvent) {
-    e?.stopPropagation();
-
-    // Optimistic update
-    setParticipants((prev) =>
-      prev.map((p) =>
-        p.id === participantId ? { ...p, shortlisted: !p.shortlisted } : p,
-      ),
-    );
-
-    if (selectedDetail && selectedDetail.participant.id === participantId) {
-      setSelectedDetail((prev) =>
-        prev
-          ? {
-              ...prev,
-              participant: {
-                ...prev.participant,
-                shortlisted: !prev.participant.shortlisted,
-              },
-            }
-          : null,
-      );
-    }
-
-    startTransition(async () => {
-      const result = await toggleShortlistAction(eventId, participantId);
-      if ("error" in result) {
-        toast.error(result.error);
-        // Revert on error
-        setParticipants((prev) =>
-          prev.map((p) =>
-            p.id === participantId ? { ...p, shortlisted: !p.shortlisted } : p,
-          ),
-        );
-      } else {
-        toast(
-          result.shortlisted
-            ? "Participant shortlisted"
-            : "Participant removed from shortlist",
-        );
-      }
-    });
   }
 
   async function handleSelectParticipant(p: ReviewParticipant) {
@@ -494,9 +372,15 @@ export function ReviewDashboard({
           <p className="mt-1 text-2xl font-semibold tabular">{stats.inProgress}</p>
         </Card>
         <Card className="p-4 backdrop-blur-none sm:opacity-100">
-          <p className="label">Shortlisted</p>
-          <p className="mt-1 text-2xl font-semibold tabular text-primary">
-            {stats.shortlisted}
+          <p className="label">Grading failed</p>
+          <p
+            className={
+              stats.gradingFailed > 0
+                ? "mt-1 text-2xl font-semibold tabular text-destructive"
+                : "mt-1 text-2xl font-semibold tabular"
+            }
+          >
+            {stats.gradingFailed}
           </p>
         </Card>
       </div>
@@ -547,7 +431,7 @@ export function ReviewDashboard({
             <div>
               <CardTitle>Participant Roster</CardTitle>
               <CardText className="line-clamp-none">
-                Review submissions, grade solutions, inspect strike logs, and shortlist candidates.
+                Open a submission to read the frozen code, override a verdict, or re-grade a failed hidden-case run.
               </CardText>
             </div>
             <div className="flex flex-wrap items-center gap-2">
@@ -557,10 +441,8 @@ export function ReviewDashboard({
                 onChange={(e) => setSortBy(e.target.value as SortByOption)}
                 className="h-9 text-xs"
               >
-                <option value="best_provisional">Best provisional first</option>
-                <option value="official_rank">Official rank</option>
-                <option value="unreviewed_first">Unreviewed first</option>
                 <option value="earliest_submitted">Earliest submitted</option>
+                <option value="grading_failed_first">Grading failed first</option>
               </Select>
               <div className="relative w-64">
                 <Search className="absolute left-2.5 top-2.5 size-4 text-muted-foreground pointer-events-none" />
@@ -578,7 +460,7 @@ export function ReviewDashboard({
           <div className="mt-2 flex flex-wrap gap-1.5">
             {[
               { id: "all", label: "All" },
-              { id: "shortlisted", label: `Shortlisted (${stats.shortlisted})` },
+              { id: "grading_failed", label: `Grading failed (${stats.gradingFailed})` },
               { id: "submitted", label: `Submitted (${stats.submitted})` },
               { id: "deadline", label: `Deadline (${stats.deadline})` },
               { id: "eliminated", label: `Eliminated (${stats.eliminated})` },
@@ -600,12 +482,9 @@ export function ReviewDashboard({
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead className="w-12 text-center">Shortlist</TableHead>
               <TableHead>Participant</TableHead>
               <TableHead>Status</TableHead>
-              <TableHead>Score</TableHead>
-              <TableHead>Samples</TableHead>
-              <TableHead>Review</TableHead>
+              <TableHead>Grading</TableHead>
               <TableHead>Joined</TableHead>
               <TableHead>Locked Out</TableHead>
               <TableHead>Lockout Reason</TableHead>
@@ -617,7 +496,7 @@ export function ReviewDashboard({
           <TableBody>
             {filteredParticipants.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={12} className="h-32 text-center text-muted-foreground">
+                <TableCell colSpan={9} className="h-32 text-center text-muted-foreground">
                   No participants match your filter.
                 </TableCell>
               </TableRow>
@@ -632,34 +511,6 @@ export function ReviewDashboard({
                     className="cursor-pointer transition-colors duration-150 ease-out"
                     onClick={() => handleSelectParticipant(p)}
                   >
-                    <TableCell
-                      className="text-center"
-                      onClick={(e) => e.stopPropagation()}
-                    >
-                      <Button
-                        variant={p.shortlisted ? "soft" : "ghost"}
-                        size="icon"
-                        title={
-                          p.shortlisted
-                            ? "Remove from shortlist"
-                            : "Mark as shortlisted"
-                        }
-                        aria-label={
-                          p.shortlisted
-                            ? "Remove from shortlist"
-                            : "Mark as shortlisted"
-                        }
-                        onClick={(e) => handleToggleShortlist(p.id, e)}
-                        className="transition-transform duration-150 ease-out active:scale-[0.97]"
-                      >
-                        {p.shortlisted ? (
-                          <BookmarkCheck className="text-primary-foreground" />
-                        ) : (
-                          <Bookmark className="text-muted-foreground hover:text-foreground" />
-                        )}
-                      </Button>
-                    </TableCell>
-
                     <TableCell>
                       <div className="flex flex-col">
                         <span className="font-medium text-foreground">
@@ -683,25 +534,11 @@ export function ReviewDashboard({
                       )}
                     </TableCell>
 
-                    <TableCell className="mono tabular text-xs">
-                      <span className="font-semibold text-foreground">
-                        {p.totalScore ?? 0}
-                      </span>
-                      <span className="text-muted-foreground">
-                        {" "}
-                        / {p.maxScore ?? maxScore}
-                      </span>
-                    </TableCell>
-
-                    <TableCell className="mono tabular text-xs text-muted-foreground">
-                      {(p.provisionalSamplesTotal ?? 0) > 0
-                        ? `${p.provisionalSamplesPassed ?? 0}/${p.provisionalSamplesTotal}`
-                        : "—"}
-                    </TableCell>
-
                     <TableCell>
-                      {p.status === "locked_out" ? (
-                        <ReviewStatusChip status={p.reviewStatus ?? "pending"} />
+                      {p.gradingFailedCount > 0 ? (
+                        <Chip tone="danger">Grading failed</Chip>
+                      ) : p.status === "locked_out" ? (
+                        <Chip>Auto-graded</Chip>
                       ) : (
                         <span className="text-muted-foreground text-xs">—</span>
                       )}
@@ -780,16 +617,24 @@ export function ReviewDashboard({
             detail={selectedDetail}
             eventId={eventId}
             onClose={() => setSelectedDetail(null)}
-            onToggleShortlist={() =>
-              handleToggleShortlist(selectedDetail.participant.id)
-            }
             onSnippetsUpdated={(nextSnippets) => {
               setSelectedDetail((prev) =>
                 prev ? { ...prev, snippets: nextSnippets } : null,
               );
-              syncParticipantFromSnippets(
-                selectedDetail.participant.id,
-                nextSnippets,
+            }}
+            onRegraded={() => {
+              setParticipants((prev) =>
+                prev.map((p) =>
+                  p.id === selectedDetail.participant.id
+                    ? {
+                        ...p,
+                        gradingFailedCount: Math.max(
+                          0,
+                          p.gradingFailedCount - 1,
+                        ),
+                      }
+                    : p,
+                ),
               );
             }}
           />
@@ -799,9 +644,9 @@ export function ReviewDashboard({
   );
 }
 
-type RerunState = {
+type RegradeState = {
   isRunning?: boolean;
-  result?: RunResult;
+  result?: RegradeResult;
   error?: string;
 };
 
@@ -809,59 +654,79 @@ export function ParticipantReviewPanel({
   detail,
   eventId,
   onClose,
-  onToggleShortlist,
   onSnippetsUpdated,
+  onRegraded,
 }: {
   detail: ParticipantSubmissionDetail;
   eventId: string;
   onClose: () => void;
-  onToggleShortlist: () => void;
   onSnippetsUpdated?: (snippets: ProblemSnippet[]) => void;
+  /** Called after a successful re-grade so the roster can clear its failure flag. */
+  onRegraded?: () => void;
 }) {
   const { participant, snippets, violations } = detail;
   const isLocked = participant.status === "locked_out";
   const defaultTab = snippets[0]?.problemId ?? "";
 
-  const [rerunStates, setRerunStates] = useState<Record<string, RerunState>>({});
+  const [regradeStates, setRegradeStates] = useState<
+    Record<string, RegradeState>
+  >({});
   const [partialInputs, setPartialInputs] = useState<Record<string, string>>({});
   const [notesInputs, setNotesInputs] = useState<Record<string, string>>({});
   const [gradingProblemId, setGradingProblemId] = useState<string | null>(null);
 
-  async function handleRerun(problemId: string) {
-    setRerunStates((prev) => ({
+  async function handleRegrade(problemId: string) {
+    setRegradeStates((prev) => ({
       ...prev,
       [problemId]: { isRunning: true, result: undefined, error: undefined },
     }));
 
-    const res = await rerunSubmissionAction(eventId, participant.id, problemId);
+    const res = await regradeSubmissionAction(
+      eventId,
+      participant.id,
+      problemId,
+    );
 
     if ("error" in res) {
-      setRerunStates((prev) => ({
+      setRegradeStates((prev) => ({
         ...prev,
         [problemId]: { isRunning: false, error: res.error },
       }));
       toast.error(res.error);
-    } else {
-      setRerunStates((prev) => ({
-        ...prev,
-        [problemId]: { isRunning: false, result: res.result },
-      }));
-      const summary = summarizeRunCases(res.result);
-      if (summary && onSnippetsUpdated) {
-        onSnippetsUpdated(
-          snippets.map((s) =>
-            s.problemId === problemId
-              ? {
-                  ...s,
-                  samplesPassed: summary.passed,
-                  samplesTotal: summary.total,
-                }
-              : s,
-          ),
-        );
-      }
-      toast.success("Ran submitted code against sample test cases");
+      return;
     }
+
+    const result = res.result;
+    setRegradeStates((prev) => ({
+      ...prev,
+      [problemId]: { isRunning: false, result },
+    }));
+
+    if (onSnippetsUpdated) {
+      onSnippetsUpdated(
+        snippets.map((s) =>
+          s.problemId === problemId
+            ? {
+                ...s,
+                verdict: result.verdict,
+                awardedPoints: result.awardedPoints,
+                hiddenPassed: result.hiddenPassed,
+                hiddenTotal: result.hiddenTotal,
+                gradedBy: "auto",
+                gradingError: result.compileError,
+                reviewedAt: new Date(),
+              }
+            : s,
+        ),
+      );
+    }
+    onRegraded?.();
+
+    toast.success(
+      result.compileError
+        ? "Re-grade finished with a compile error"
+        : `Re-graded: hidden ${result.hiddenPassed}/${result.hiddenTotal} (${result.verdict}, ${result.awardedPoints}/${result.maxPoints} pts)`,
+    );
   }
 
   async function handleGrade(
@@ -947,20 +812,6 @@ export function ParticipantReviewPanel({
 
           <div className="flex items-center gap-2">
             <Button
-              variant={participant.shortlisted ? "soft" : "outline"}
-              size="sm"
-              onClick={onToggleShortlist}
-              className="transition-transform duration-150 ease-out active:scale-[0.98]"
-            >
-              {participant.shortlisted ? (
-                <BookmarkCheck />
-              ) : (
-                <Bookmark />
-              )}
-              {participant.shortlisted ? "Shortlisted" : "Shortlist"}
-            </Button>
-
-            <Button
               variant="ghost"
               size="icon"
               onClick={onClose}
@@ -1044,7 +895,7 @@ export function ParticipantReviewPanel({
               </TabsList>
 
               {snippets.map((snip) => {
-                const state = rerunStates[snip.problemId] ?? {};
+                const state = regradeStates[snip.problemId] ?? {};
                 const hasCode = Boolean(snip.code && snip.language);
 
                 return (
@@ -1123,11 +974,7 @@ export function ParticipantReviewPanel({
                                     Hidden: {snip.hiddenPassed ?? 0}/{snip.hiddenTotal}
                                   </span>
                                 ) : null}
-                                {snip.samplesTotal != null && snip.samplesPassed != null ? (
-                                  <span>
-                                    Samples: {snip.samplesPassed}/{snip.samplesTotal}
-                                  </span>
-                                ) : null}
+
                               </div>
                             </div>
 
@@ -1225,53 +1072,67 @@ export function ParticipantReviewPanel({
                           </div>
                         ) : null}
 
-                        {/* Re-run section */}
+                        {/* Re-grade section */}
                         <div className="flex flex-col gap-3 rounded-lg border border-border bg-card/60 p-4">
                           <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                             <div className="flex flex-col gap-0.5">
                               <div className="flex items-center gap-2">
                                 <span className="text-sm font-semibold tracking-tight text-foreground">
-                                  Re-run against sample test cases
+                                  Re-grade submitted code
                                 </span>
                                 <Chip className="text-[10px] text-muted-foreground uppercase">
-                                  Reading aid
+                                  Hidden tests
                                 </Chip>
                               </div>
                               <p className="text-xs text-muted-foreground">
-                                Reading aid — runs code against sample test cases and produces no verdict or score.
+                                Runs the frozen code against this problem&apos;s
+                                hidden test cases and records the automatic
+                                verdict. A manual verdict is never overwritten.
                               </p>
                             </div>
                             <Button
                               type="button"
-                              variant="muted"
+                              variant="outline"
                               size="sm"
-                              disabled={state.isRunning}
-                              onClick={() => handleRerun(snip.problemId)}
+                              disabled={
+                                state.isRunning ||
+                                snip.gradedBy === "organizer"
+                              }
+                              onClick={() => handleRegrade(snip.problemId)}
                               className="transition-transform duration-150 ease-out active:scale-[0.98]"
                             >
                               {state.isRunning ? (
                                 <>
                                   <Loader2 className="animate-spin" />
-                                  Running...
+                                  Grading...
                                 </>
                               ) : (
                                 <>
                                   <Play />
-                                  Run submitted code
+                                  Re-grade
                                 </>
                               )}
                             </Button>
                           </div>
 
+                          {snip.gradedBy === "organizer" ? (
+                            <p className="text-xs text-muted-foreground">
+                              This solution carries a manual verdict, so
+                              re-grading is disabled.
+                            </p>
+                          ) : null}
+
                           {state.error ? (
-                            <Alert tone="danger" title="Run failed">
-                              <span className="text-xs break-words">{state.error}</span>
+                            <Alert tone="danger" title="Re-grade failed">
+                              <span className="text-xs break-words">
+                                {state.error}
+                              </span>
                             </Alert>
                           ) : null}
 
                           {state.result ? (
                             <div className="mt-2 border-t border-border/40 pt-3">
-                              <RunResultView result={state.result} />
+                              <RegradeResultView result={state.result} />
                             </div>
                           ) : null}
                         </div>

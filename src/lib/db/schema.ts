@@ -180,7 +180,6 @@ export const participants = pgTable(
     lockedAt: timestamp("locked_at", { withTimezone: true }),
     lockoutReason: text("lockout_reason"),
     strikes: integer("strikes").notNull().default(0),
-    shortlisted: boolean("shortlisted").notNull().default(false),
     activeSessionId: text("active_session_id"),
     lastSeenAt: timestamp("last_seen_at", { withTimezone: true }),
     // Run rate limiting (ticket 10): which Run is in flight, and when the last
@@ -215,9 +214,6 @@ export const drafts = pgTable(
       .references(() => problems.id, { onDelete: "cascade" }),
     language: text("language").notNull(),
     code: text("code").notNull(),
-    lastSamplesPassed: integer("last_samples_passed"),
-    lastSamplesTotal: integer("last_samples_total"),
-    lastRunCodeHash: text("last_run_code_hash"),
     updatedAt: timestamp("updated_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
@@ -273,8 +269,6 @@ export const submissionSnippets = pgTable(
     awardedPoints: integer("awarded_points").notNull().default(0),
     reviewNotes: text("review_notes"),
     reviewedAt: timestamp("reviewed_at", { withTimezone: true }),
-    samplesPassed: integer("samples_passed"),
-    samplesTotal: integer("samples_total"),
     hiddenPassed: integer("hidden_passed"),
     hiddenTotal: integer("hidden_total"),
     gradedBy: text("graded_by"),

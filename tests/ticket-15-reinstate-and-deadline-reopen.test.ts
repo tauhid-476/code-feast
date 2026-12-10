@@ -550,7 +550,6 @@ describe("Ticket 15: Reinstate and deadline reopen", () => {
         lockedAt: new Date("2026-10-28T18:30:00.000Z"),
         lockoutReason: "eliminated" as const,
         strikes: 3,
-        shortlisted: false,
         activeSessionId: null,
       };
 

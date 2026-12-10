@@ -189,7 +189,6 @@ describe("Hidden test cases & participant security filtering", () => {
         lockedAt: null,
         lockoutReason: null,
         strikes: 0,
-        shortlisted: false,
         activeSessionId: "sess-a",
       },
     };

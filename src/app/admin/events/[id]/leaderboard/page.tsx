@@ -106,9 +106,9 @@ export default async function AdminEventLeaderboardPage({
           </p>
         </Card>
         <Card className="p-4 backdrop-blur-none sm:opacity-100">
-          <p className="label">Fully reviewed</p>
+          <p className="label">Solved</p>
           <p className="mt-1 text-2xl font-semibold tabular text-green-700 dark:text-green-400">
-            {summary.reviewedCount}
+            {summary.solvedCount}
           </p>
         </Card>
         <Card className="p-4 backdrop-blur-none sm:opacity-100">

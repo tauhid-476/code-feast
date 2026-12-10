@@ -1,38 +1,30 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { after } from "next/server";
 import { requireOrganizer } from "@/lib/auth/guards";
 import type { SnippetVerdict } from "@/lib/contest/leaderboard";
 import { actionError } from "@/lib/errors";
 import {
-  setParticipantShortlist,
-  toggleParticipantShortlist,
-} from "@/lib/review/manage";
-import {
   getParticipantSubmission,
   type ParticipantSubmissionDetail,
 } from "@/lib/review/queries";
-import { rerunSubmission } from "@/lib/review/rerun";
+import {
+  regradeSubmission,
+  type RegradeResult,
+} from "@/lib/review/regrade";
 import {
   setLeaderboardPublic,
   setSnippetVerdict,
   type GradedSnippetResult,
 } from "@/lib/review/verdicts";
-import { scheduleReplenish } from "@/lib/runner/pool";
-import type { RunResult } from "@/lib/runner/run";
-
-export type ShortlistActionState =
-  | { error: string; code?: string }
-  | { ok: true; shortlisted: boolean };
 
 export type SubmissionDetailActionState =
   | { error: string; code?: string }
   | { ok: true; detail: ParticipantSubmissionDetail };
 
-export type RerunSubmissionActionState =
+export type RegradeSubmissionActionState =
   | { error: string; code?: string }
-  | { ok: true; result: RunResult };
+  | { ok: true; result: RegradeResult };
 
 export type SetSnippetVerdictActionState =
   | { error: string; code?: string }
@@ -48,46 +40,6 @@ function revalidateReview(eventId: string, eventCode?: string): void {
   revalidatePath(`/admin/events/${eventId}`);
   if (eventCode) {
     revalidatePath(`/e/${eventCode}/leaderboard`);
-  }
-}
-
-export async function toggleShortlistAction(
-  eventId: string,
-  participantId: string,
-): Promise<ShortlistActionState> {
-  const organizer = await requireOrganizer();
-
-  try {
-    const result = await toggleParticipantShortlist(
-      { id: organizer.id, email: organizer.email },
-      eventId,
-      participantId,
-    );
-    revalidateReview(eventId);
-    return { ok: true, shortlisted: result.shortlisted };
-  } catch (error) {
-    return actionError(error);
-  }
-}
-
-export async function setShortlistAction(
-  eventId: string,
-  participantId: string,
-  shortlisted: boolean,
-): Promise<ShortlistActionState> {
-  const organizer = await requireOrganizer();
-
-  try {
-    const result = await setParticipantShortlist(
-      { id: organizer.id, email: organizer.email },
-      eventId,
-      participantId,
-      shortlisted,
-    );
-    revalidateReview(eventId);
-    return { ok: true, shortlisted: result.shortlisted };
-  } catch (error) {
-    return actionError(error);
   }
 }
 
@@ -109,20 +61,15 @@ export async function loadParticipantSubmissionAction(
   }
 }
 
-export async function rerunSubmissionAction(
+export async function regradeSubmissionAction(
   eventId: string,
   participantId: string,
   problemId: string,
-): Promise<RerunSubmissionActionState> {
+): Promise<RegradeSubmissionActionState> {
   const organizer = await requireOrganizer();
 
-  // A Run is a request that can notice the pool is short; top it up after the
-  // response rather than making the organizer wait (SPEC §7). Registered before
-  // the Run so a busy or failed Run still leaves the pool filling.
-  after(scheduleReplenish());
-
   try {
-    const result = await rerunSubmission(
+    const result = await regradeSubmission(
       { id: organizer.id, email: organizer.email },
       { eventId, participantId, problemId },
     );

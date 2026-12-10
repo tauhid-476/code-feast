@@ -38,7 +38,7 @@ const FEATURES: Feature[] = [
   },
   {
     title: 'Instant organizer review',
-    description: 'Inspect live code submissions, re-run solutions against test suites, and shortlist candidates.',
+    description: 'Inspect frozen code submissions, re-grade solutions against hidden test suites, and publish standings.',
     tone: 'blue',
     link: { label: 'Organizer events', href: '/admin/events' },
   },
@@ -78,9 +78,9 @@ const STEPS = [
   },
   {
     num: '03',
-    title: 'Review and shortlist',
+    title: 'Review and rank',
     description:
-      'Examine participant code, re-run against test suites with execution metrics, and bookmark top candidates with zero delay.',
+      'Examine participant code, re-grade against hidden test suites with execution metrics, and publish a live leaderboard.',
     icon: <Cpu className="size-5 text-purple-500" />,
   },
 ]

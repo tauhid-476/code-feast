@@ -34,7 +34,6 @@ function makeParticipant(
     joinedAt: startsAt,
     lockedAt: atSec(600),
     strikes: 0,
-    shortlisted: false,
     ...overrides,
   };
 }
@@ -69,8 +68,6 @@ function makeSnippet(
     awardedPoints: 0,
     reviewNotes: null,
     reviewedAt: null,
-    samplesPassed: null,
-    samplesTotal: null,
     ...overrides,
   };
 }
@@ -173,36 +170,22 @@ describe("computeLeaderboard", () => {
     expect(rows[0].totalScore).toBe(220);
     expect(rows[0].solvedCount).toBe(1);
     expect(rows[0].rank).toBe(1);
-    expect(rows[0].reviewStatus).toBe("complete");
   });
 
-  it("sorts unreviewed (totalScore === 0) participants by provisionalSamplesPassed DESC -> nonEmptySnippetsCount DESC -> lockedAt ASC", () => {
+  it("orders unscored participants by lockedAt, then joinedAt", () => {
     const participants = [
-      makeParticipant("no-samples-late", { lockedAt: atSec(900) }),
-      makeParticipant("no-samples-early-empty", { lockedAt: atSec(200) }),
-      makeParticipant("no-samples-early-code", { lockedAt: atSec(300) }),
-      makeParticipant("two-samples", { lockedAt: atSec(1000) }),
-      makeParticipant("three-samples", { lockedAt: atSec(1200) }),
+      makeParticipant("late", { lockedAt: atSec(900) }),
+      makeParticipant("early", { lockedAt: atSec(200) }),
+      makeParticipant("middle", { lockedAt: atSec(500) }),
     ];
     const submissions = [
-      makeSubmission("s1", "no-samples-late", 900),
-      makeSubmission("s2", "no-samples-early-empty", 200),
-      makeSubmission("s3", "no-samples-early-code", 300),
-      makeSubmission("s4", "two-samples", 1000),
-      makeSubmission("s5", "three-samples", 1200),
+      makeSubmission("s1", "late", 900),
+      makeSubmission("s2", "early", 200),
+      makeSubmission("s3", "middle", 500),
     ];
     const snippets = [
-      // no-samples-late: 1 non-empty snippet, 0 samples
-      makeSnippet("sn1", "s1", "p1", { code: "x = 1", samplesPassed: 0, samplesTotal: 2 }),
-      // no-samples-early-empty: whitespace only
-      makeSnippet("sn2", "s2", "p1", { code: "   \n  ", samplesPassed: null, samplesTotal: null }),
-      // no-samples-early-code: 1 non-empty snippet, earlier lockedAt than no-samples-late
-      makeSnippet("sn3", "s3", "p1", { code: "x = 2", samplesPassed: null, samplesTotal: null }),
-      // two-samples: 2 passed
-      makeSnippet("sn4", "s4", "p1", { code: "ok1", samplesPassed: 2, samplesTotal: 2 }),
-      // three-samples: 2 + 1 = 3 passed
-      makeSnippet("sn5a", "s5", "p1", { code: "ok1", samplesPassed: 2, samplesTotal: 2 }),
-      makeSnippet("sn5b", "s5", "p2", { code: "ok2", samplesPassed: 1, samplesTotal: 2 }),
+      makeSnippet("sn1", "s1", "p1", { code: "x = 1" }),
+      makeSnippet("sn2", "s3", "p1", { code: "x = 2" }),
     ];
 
     const { rows } = computeLeaderboard({
@@ -214,11 +197,9 @@ describe("computeLeaderboard", () => {
     });
 
     expect(rows.map((r) => r.participantId)).toEqual([
-      "three-samples",
-      "two-samples",
-      "no-samples-early-code",
-      "no-samples-late",
-      "no-samples-early-empty",
+      "early",
+      "middle",
+      "late",
     ]);
     expect(rows.every((r) => r.rank === null)).toBe(true);
     expect(rows.every((r) => r.finishTimeSec === null)).toBe(true);
@@ -249,14 +230,10 @@ describe("computeLeaderboard", () => {
       makeSnippet("sn1", "s1", "p1", {
         verdict: "accepted",
         awardedPoints: 100,
-        samplesPassed: 2,
-        samplesTotal: 2,
       }),
       makeSnippet("sn2", "s1", "p2", {
         verdict: "accepted",
         awardedPoints: 200,
-        samplesPassed: 2,
-        samplesTotal: 2,
       }),
       makeSnippet("sn3", "s3", "p1", {
         verdict: "accepted",
@@ -311,7 +288,7 @@ describe("computeLeaderboard", () => {
     expect(summary).toEqual({
       totalParticipants: 2,
       lockedCount: 1,
-      reviewedCount: 0,
+      solvedCount: 0,
       eliminatedCount: 1,
     });
   });

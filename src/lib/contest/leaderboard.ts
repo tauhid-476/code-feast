@@ -11,7 +11,6 @@ export const SNIPPET_VERDICTS = [
 ] as const;
 
 export type SnippetVerdict = (typeof SNIPPET_VERDICTS)[number];
-export type ReviewStatus = "complete" | "partial" | "pending";
 
 export type LeaderboardProblem = {
   id: string;
@@ -30,7 +29,6 @@ export type LeaderboardInputParticipant = {
   joinedAt: Date;
   lockedAt: Date | null;
   strikes: number;
-  shortlisted: boolean;
 };
 
 export type LeaderboardInputSubmission = {
@@ -50,8 +48,6 @@ export type LeaderboardInputSnippet = {
   awardedPoints: number;
   reviewNotes: string | null;
   reviewedAt: Date | null;
-  samplesPassed: number | null;
-  samplesTotal: number | null;
   hiddenPassed?: number | null;
   hiddenTotal?: number | null;
   gradedBy?: string | null;
@@ -72,8 +68,6 @@ export type LeaderboardCell = {
   verdict: SnippetVerdict;
   awardedPoints: number;
   maxPoints: number;
-  samplesPassed: number | null;
-  samplesTotal: number | null;
   hiddenPassed: number | null;
   hiddenTotal: number | null;
   gradedBy: "auto" | "organizer" | null;
@@ -90,15 +84,10 @@ export type LeaderboardRow = {
   status: ParticipantStatus;
   lockoutReason: LockoutReason | null;
   strikes: number;
-  shortlisted: boolean;
   isEliminated: boolean;
   totalScore: number;
   solvedCount: number;
   finishTimeSec: number | null;
-  provisionalSamplesPassed: number;
-  provisionalSamplesTotal: number;
-  nonEmptySnippetsCount: number;
-  reviewStatus: ReviewStatus;
   joinedAt: Date;
   lockedAt: Date | null;
   cells: Record<string, LeaderboardCell>;
@@ -107,7 +96,8 @@ export type LeaderboardRow = {
 export type LeaderboardSummary = {
   totalParticipants: number;
   lockedCount: number;
-  reviewedCount: number;
+  /** Total accepted snippets among non-eliminated participants. */
+  solvedCount: number;
   eliminatedCount: number;
 };
 
@@ -123,31 +113,11 @@ function compareNullableAsc(a: number | null, b: number | null): number {
   return a - b;
 }
 
-function compareNullableDateAsc(a: Date | null, b: Date | null): number {
-  return compareNullableAsc(a ? a.getTime() : null, b ? b.getTime() : null);
-}
-
-function computeReviewStatus(
-  status: ParticipantStatus,
-  snippets: LeaderboardInputSnippet[],
-): ReviewStatus {
-  if (status !== "locked_out") return "pending";
-  if (snippets.length === 0) return "complete";
-
-  const reviewedCount = snippets.filter((s) => s.verdict !== "pending").length;
-  if (reviewedCount === 0) return "pending";
-  if (reviewedCount === snippets.length) return "complete";
-  return "partial";
-}
-
-function compareProvisional(a: LeaderboardRow, b: LeaderboardRow): number {
-  if (b.provisionalSamplesPassed !== a.provisionalSamplesPassed) {
-    return b.provisionalSamplesPassed - a.provisionalSamplesPassed;
-  }
-  if (b.nonEmptySnippetsCount !== a.nonEmptySnippetsCount) {
-    return b.nonEmptySnippetsCount - a.nonEmptySnippetsCount;
-  }
-  const lockedCmp = compareNullableDateAsc(a.lockedAt, b.lockedAt);
+function compareTiebreak(a: LeaderboardRow, b: LeaderboardRow): number {
+  const lockedCmp = compareNullableAsc(
+    a.lockedAt ? a.lockedAt.getTime() : null,
+    b.lockedAt ? b.lockedAt.getTime() : null,
+  );
   if (lockedCmp !== 0) return lockedCmp;
   const joinedCmp = a.joinedAt.getTime() - b.joinedAt.getTime();
   if (joinedCmp !== 0) return joinedCmp;
@@ -194,9 +164,6 @@ export function computeLeaderboard(
 
     let totalScore = 0;
     let solvedCount = 0;
-    let provisionalSamplesPassed = 0;
-    let provisionalSamplesTotal = 0;
-    let nonEmptySnippetsCount = 0;
 
     const cells: Record<string, LeaderboardCell> = {};
     for (const problem of input.problems) {
@@ -206,22 +173,11 @@ export function computeLeaderboard(
         if (snippet.verdict === "accepted") {
           solvedCount += 1;
         }
-        if (snippet.samplesPassed !== null) {
-          provisionalSamplesPassed += snippet.samplesPassed;
-        }
-        if (snippet.samplesTotal !== null) {
-          provisionalSamplesTotal += snippet.samplesTotal;
-        }
-        if (snippet.code.trim().length > 0) {
-          nonEmptySnippetsCount += 1;
-        }
         cells[problem.id] = {
           snippetId: snippet.id,
           verdict: snippet.verdict,
           awardedPoints: snippet.awardedPoints,
           maxPoints: problem.points,
-          samplesPassed: snippet.samplesPassed,
-          samplesTotal: snippet.samplesTotal,
           hiddenPassed: snippet.hiddenPassed ?? null,
           hiddenTotal: snippet.hiddenTotal ?? null,
           gradedBy: (snippet.gradedBy as "auto" | "organizer" | null) ?? null,
@@ -235,8 +191,6 @@ export function computeLeaderboard(
           verdict: "pending",
           awardedPoints: 0,
           maxPoints: problem.points,
-          samplesPassed: null,
-          samplesTotal: null,
           hiddenPassed: null,
           hiddenTotal: null,
           gradedBy: null,
@@ -264,18 +218,10 @@ export function computeLeaderboard(
       status: participant.status,
       lockoutReason: participant.lockoutReason,
       strikes: participant.strikes,
-      shortlisted: participant.shortlisted,
       isEliminated,
       totalScore,
       solvedCount,
       finishTimeSec,
-      provisionalSamplesPassed,
-      provisionalSamplesTotal,
-      nonEmptySnippetsCount,
-      reviewStatus: computeReviewStatus(
-        participant.status,
-        participantSnippets,
-      ),
       joinedAt: participant.joinedAt,
       lockedAt: effectiveLockedAt,
       cells,
@@ -286,10 +232,6 @@ export function computeLeaderboard(
     // 1. Disqualified / eliminated participants always go to the bottom.
     if (a.isEliminated !== b.isEliminated) {
       return a.isEliminated ? 1 : -1;
-    }
-    if (a.isEliminated && b.isEliminated) {
-      if (b.totalScore !== a.totalScore) return b.totalScore - a.totalScore;
-      return compareProvisional(a, b);
     }
 
     // 2. Scored participants (totalScore > 0) always rank above 0-point ones.
@@ -310,8 +252,8 @@ export function computeLeaderboard(
       }
     }
 
-    // 3. Provisional fallback (for totalScore === 0 or exact score+time ties).
-    return compareProvisional(a, b);
+    // 3. Stable tiebreak (or the only ordering for unscored rows).
+    return compareTiebreak(a, b);
   });
 
   // Assign standard competition ranking (1, 2, 2, 4) for non-eliminated scored rows.
@@ -338,12 +280,9 @@ export function computeLeaderboard(
   const summary: LeaderboardSummary = {
     totalParticipants: rows.length,
     lockedCount: rows.filter((r) => r.status === "locked_out").length,
-    reviewedCount: rows.filter(
-      (r) =>
-        r.status === "locked_out" &&
-        !r.isEliminated &&
-        r.reviewStatus === "complete",
-    ).length,
+    solvedCount: rows
+      .filter((r) => !r.isEliminated)
+      .reduce((sum, r) => sum + r.solvedCount, 0),
     eliminatedCount: rows.filter((r) => r.isEliminated).length,
   };
 

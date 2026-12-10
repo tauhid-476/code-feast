@@ -40,6 +40,10 @@ const twoCases = [
   { input: "3 2 4\n6\n", expectedOutput: "1 2\n" },
 ];
 
+const hiddenCases = [
+  { input: "1 1 2 3\n3\n", expectedOutput: "0 2\n" },
+];
+
 const startsAt = new Date("2026-10-31T10:00:00.000Z");
 const deadlineAt = addMinutes(startsAt, 90);
 
@@ -326,6 +330,7 @@ describe("Ticket 20: Figures in a problem statement", () => {
         title: "Graph",
         statementMd: "Find the shortest path.",
         sampleCases: twoCases,
+        hiddenCases,
       });
       const figure = await insertFigure(problem.id, {
         storageKey: "saved-key",
@@ -335,6 +340,7 @@ describe("Ticket 20: Figures in a problem statement", () => {
         title: "Graph",
         statementMd: `Find the shortest path.\n\n![Graph](/api/figures/${figure.id})`,
         sampleCases: twoCases,
+        hiddenCases,
       });
       expect(await listFigures(problem.id)).toHaveLength(1);
 
@@ -342,6 +348,7 @@ describe("Ticket 20: Figures in a problem statement", () => {
         title: "Graph",
         statementMd: "Find the shortest path.",
         sampleCases: twoCases,
+        hiddenCases,
       });
       expect(await listFigures(problem.id)).toHaveLength(0);
     });
@@ -352,6 +359,7 @@ describe("Ticket 20: Figures in a problem statement", () => {
         title: "Graph",
         statementMd: "Find the shortest path.",
         sampleCases: twoCases,
+        hiddenCases,
       });
 
       await expect(
@@ -359,6 +367,7 @@ describe("Ticket 20: Figures in a problem statement", () => {
           title: "Graph",
           statementMd: `![Ghost](/api/figures/${randomUUID()})`,
           sampleCases: twoCases,
+          hiddenCases,
         }),
       ).rejects.toMatchObject({ code: "figure_not_ready" });
     });

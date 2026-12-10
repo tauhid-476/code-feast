@@ -564,6 +564,7 @@ describe("freeze", () => {
       { input: "1\n", expectedOutput: "1\n" },
       { input: "2\n", expectedOutput: "2\n" },
     ],
+    hiddenCases: [{ input: "3\n", expectedOutput: "3\n" }],
   };
 
   it("refuses problem, sample case, starter and harness writes once live", async () => {
@@ -602,6 +603,7 @@ describe("freeze", () => {
     const problem = await insertProblem(event.id);
     await insertTestCase(problem.id, 1);
     await insertTestCase(problem.id, 2);
+    await insertTestCase(problem.id, 3, "4 5\n", "9\n", true);
 
     const updated = await updateProblem(actor, problem.id, problemInput);
 

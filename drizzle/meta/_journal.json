@@ -57,6 +57,13 @@
       "when": 1796840588179,
       "tag": "0007_adorable_diamondback",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1796885261887,
+      "tag": "0008_daffy_alice",
+      "breakpoints": true
     }
   ]
 }

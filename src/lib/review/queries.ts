@@ -1,11 +1,7 @@
-import { and, asc, eq, inArray } from "drizzle-orm";
-import {
-  computeLeaderboard,
-  type ReviewStatus,
-  type SnippetVerdict,
-} from "@/lib/contest/leaderboard";
+import { and, asc, eq, sql } from "drizzle-orm";
 import { getDb } from "@/lib/db/client";
 import {
+  gradingJobs,
   participants,
   problems,
   submissionSnippets,
@@ -25,30 +21,21 @@ import {
   lockAtDeadline,
   participantColumns,
   toParticipant,
-  type LockoutReason,
   type Participant,
-  type ParticipantStatus,
 } from "@/lib/participants/lockout";
 import { elapsedSeconds, now as serverNow } from "@/lib/time";
+import type { SnippetVerdict } from "@/lib/contest/leaderboard";
 import type { ViolationKind } from "@/lib/violations/kinds";
 
 export type ReviewParticipant = Participant & {
   elapsedSeconds: number | null;
-  totalScore?: number;
-  maxScore?: number;
-  solvedCount?: number;
-  provisionalSamplesPassed?: number;
-  provisionalSamplesTotal?: number;
-  nonEmptySnippetsCount?: number;
-  reviewStatus?: ReviewStatus;
-  officialRank?: number | null;
-  finishTimeSec?: number | null;
+  /** Auto-grading jobs that exhausted every attempt for this participant. */
+  gradingFailedCount: number;
 };
 
 export type ReviewDashboardView = {
   event: EventSummary;
   participants: ReviewParticipant[];
-  maxScore: number;
   gradingProgress: GradingProgress;
 };
 
@@ -73,8 +60,6 @@ export type ProblemSnippet = {
   awardedPoints?: number;
   reviewNotes?: string | null;
   reviewedAt?: Date | null;
-  samplesPassed?: number | null;
-  samplesTotal?: number | null;
   hiddenPassed?: number | null;
   hiddenTotal?: number | null;
   gradedBy?: "auto" | "organizer" | null;
@@ -115,133 +100,57 @@ export async function getReviewDashboard(
 
   const at = options.now ?? serverNow();
 
-  const { participantRows, problemRows, submissionRows, snippetRows } =
-    await getDb().transaction(async (tx) => {
-      if (event.deadlineAt && at.getTime() >= event.deadlineAt.getTime()) {
-        await lockAtDeadline(tx, { eventId: event.id }, event.deadlineAt);
-      }
+  const participantRows = await getDb().transaction(async (tx) => {
+    if (event.deadlineAt && at.getTime() >= event.deadlineAt.getTime()) {
+      await lockAtDeadline(tx, { eventId: event.id }, event.deadlineAt);
+    }
 
-      const [pRows, prRows, subRows] = await Promise.all([
-        tx
-          .select(participantColumns)
-          .from(participants)
-          .where(eq(participants.eventId, event.id))
-          .orderBy(asc(participants.joinedAt)),
-        tx
-          .select({
-            id: problems.id,
-            position: problems.position,
-            title: problems.title,
-            difficulty: problems.difficulty,
-            points: problems.points,
-          })
-          .from(problems)
-          .where(eq(problems.eventId, event.id))
-          .orderBy(asc(problems.position), asc(problems.createdAt)),
-        tx
-          .select({
-            id: submissions.id,
-            participantId: submissions.participantId,
-            lockedAt: submissions.lockedAt,
-            reason: submissions.reason,
-          })
-          .from(submissions)
-          .innerJoin(
-            participants,
-            eq(submissions.participantId, participants.id),
-          )
-          .where(eq(participants.eventId, event.id)),
-      ]);
-
-      const subIds = subRows.map((s) => s.id);
-      const snRows =
-        subIds.length === 0
-          ? []
-          : await tx
-              .select({
-                id: submissionSnippets.id,
-                submissionId: submissionSnippets.submissionId,
-                problemId: submissionSnippets.problemId,
-                language: submissionSnippets.language,
-                code: submissionSnippets.code,
-                verdict: submissionSnippets.verdict,
-                awardedPoints: submissionSnippets.awardedPoints,
-                reviewNotes: submissionSnippets.reviewNotes,
-                reviewedAt: submissionSnippets.reviewedAt,
-                samplesPassed: submissionSnippets.samplesPassed,
-                samplesTotal: submissionSnippets.samplesTotal,
-                hiddenPassed: submissionSnippets.hiddenPassed,
-                hiddenTotal: submissionSnippets.hiddenTotal,
-                gradedBy: submissionSnippets.gradedBy,
-              })
-              .from(submissionSnippets)
-              .where(inArray(submissionSnippets.submissionId, subIds));
-
-      return {
-        participantRows: pRows,
-        problemRows: prRows,
-        submissionRows: subRows,
-        snippetRows: snRows,
-      };
-    });
-
-  const maxScore = problemRows.reduce((sum, pr) => sum + pr.points, 0);
-
-  const computed = computeLeaderboard({
-    event: { startsAt: event.startsAt },
-    problems: problemRows,
-    participants: participantRows.map((row) => ({
-      id: row.id,
-      displayName: row.displayName,
-      email: row.email,
-      status: row.status as ParticipantStatus,
-      lockoutReason: row.lockoutReason as LockoutReason | null,
-      joinedAt: row.joinedAt,
-      lockedAt: row.lockedAt,
-      strikes: row.strikes,
-      shortlisted: row.shortlisted,
-    })),
-    submissions: submissionRows.map((row) => ({
-      id: row.id,
-      participantId: row.participantId,
-      lockedAt: row.lockedAt,
-      reason: row.reason as LockoutReason,
-    })),
-    snippets: snippetRows.map((row) => ({
-      ...row,
-      verdict: row.verdict as SnippetVerdict,
-    })),
+    return tx
+      .select(participantColumns)
+      .from(participants)
+      .where(eq(participants.eventId, event.id))
+      .orderBy(asc(participants.joinedAt));
   });
 
-  const rankedByParticipantId = new Map(
-    computed.rows.map((row) => [row.participantId, row]),
+  // Only exhausted auto-grading jobs are actionable, so this is the one review
+  // signal the roster still carries.
+  const failedRows = await getDb()
+    .select({
+      participantId: submissions.participantId,
+      count: sql<number>`count(*)::int`,
+    })
+    .from(gradingJobs)
+    .innerJoin(submissions, eq(gradingJobs.submissionId, submissions.id))
+    .where(
+      and(
+        eq(gradingJobs.eventId, event.id),
+        eq(gradingJobs.status, "failed"),
+      ),
+    )
+    .groupBy(submissions.participantId);
+
+  const failedByParticipant = new Map(
+    failedRows.map((row) => [row.participantId, Number(row.count)]),
   );
 
-  const reviewParticipants: ReviewParticipant[] = participantRows.map((row) => {
-    const p = toParticipant(row);
-    const elapsed = p.lockedAt ? elapsedSeconds(p.joinedAt, p.lockedAt) : null;
-    const ranked = rankedByParticipantId.get(p.id);
-    return {
-      ...p,
-      elapsedSeconds: elapsed,
-      totalScore: ranked?.totalScore ?? 0,
-      maxScore,
-      solvedCount: ranked?.solvedCount ?? 0,
-      provisionalSamplesPassed: ranked?.provisionalSamplesPassed ?? 0,
-      provisionalSamplesTotal: ranked?.provisionalSamplesTotal ?? 0,
-      nonEmptySnippetsCount: ranked?.nonEmptySnippetsCount ?? 0,
-      reviewStatus: ranked?.reviewStatus ?? "pending",
-      officialRank: ranked?.rank ?? null,
-      finishTimeSec: ranked?.finishTimeSec ?? null,
-    };
-  });
+  const reviewParticipants: ReviewParticipant[] = participantRows.map(
+    (row) => {
+      const p = toParticipant(row);
+      return {
+        ...p,
+        elapsedSeconds: p.lockedAt
+          ? elapsedSeconds(p.joinedAt, p.lockedAt)
+          : null,
+        gradingFailedCount: failedByParticipant.get(p.id) ?? 0,
+      };
+    },
+  );
 
   const gradingProgress = await getGradingProgress(event.id);
 
   return {
     event,
     participants: reviewParticipants,
-    maxScore,
     gradingProgress,
   };
 }
@@ -298,6 +207,7 @@ export async function getParticipantSubmission(
   const reviewParticipant: ReviewParticipant = {
     ...participant,
     elapsedSeconds: elapsed,
+    gradingFailedCount: 0,
   };
 
   // Full violation log: both uncounted blocked attempts and counted strikes
@@ -370,8 +280,6 @@ export async function getParticipantSubmission(
         awardedPoints: 0,
         reviewNotes: null,
         reviewedAt: null,
-        samplesPassed: null,
-        samplesTotal: null,
         hiddenPassed: null,
         hiddenTotal: null,
         gradedBy: null,
@@ -404,8 +312,6 @@ export async function getParticipantSubmission(
       awardedPoints: s?.awardedPoints ?? 0,
       reviewNotes: s?.reviewNotes ?? null,
       reviewedAt: s?.reviewedAt ?? null,
-      samplesPassed: s?.samplesPassed ?? null,
-      samplesTotal: s?.samplesTotal ?? null,
       hiddenPassed: s?.hiddenPassed ?? null,
       hiddenTotal: s?.hiddenTotal ?? null,
       gradedBy: (s?.gradedBy as "auto" | "organizer" | null | undefined) ?? null,

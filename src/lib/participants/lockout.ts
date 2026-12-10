@@ -10,7 +10,6 @@ import {
 import { DomainError } from "@/lib/errors";
 import { assertOrganizer, type EventActor } from "@/lib/events/manage";
 import { enqueueGradingJobsForSubmission } from "@/lib/grading/queue";
-import { hashSubmissionCode } from "@/lib/runner/samples";
 import { now as serverNow } from "@/lib/time";
 
 /** The Participant vocabulary lives here so every read and write agrees. */
@@ -28,7 +27,6 @@ export type Participant = {
   lockedAt: Date | null;
   lockoutReason: LockoutReason | null;
   strikes: number;
-  shortlisted: boolean;
   /**
    * The tab that may still write (ticket 14). Server-side state:
    * never handed to a client component, only compared against the caller's.
@@ -47,7 +45,6 @@ export const participantColumns = {
   lockedAt: participants.lockedAt,
   lockoutReason: participants.lockoutReason,
   strikes: participants.strikes,
-  shortlisted: participants.shortlisted,
   activeSessionId: participants.activeSessionId,
 };
 
@@ -62,7 +59,6 @@ export type ParticipantRow = {
   lockedAt: Date | null;
   lockoutReason: string | null;
   strikes: number;
-  shortlisted: boolean;
   activeSessionId: string | null;
 };
 
@@ -122,9 +118,6 @@ async function recordSubmission(
       problemId: drafts.problemId,
       language: drafts.language,
       code: drafts.code,
-      lastSamplesPassed: drafts.lastSamplesPassed,
-      lastSamplesTotal: drafts.lastSamplesTotal,
-      lastRunCodeHash: drafts.lastRunCodeHash,
     })
     .from(drafts)
     .where(eq(drafts.participantId, participantId))
@@ -140,22 +133,12 @@ async function recordSubmission(
   const insertedSnippets = await executor
     .insert(submissionSnippets)
     .values(
-      latest.map((snippet) => {
-        const hashMatches =
-          Boolean(snippet.lastRunCodeHash) &&
-          hashSubmissionCode(snippet.code) === snippet.lastRunCodeHash &&
-          snippet.lastSamplesPassed !== null &&
-          snippet.lastSamplesTotal !== null;
-
-        return {
-          submissionId: submission.id,
-          problemId: snippet.problemId,
-          language: snippet.language,
-          code: snippet.code,
-          samplesPassed: hashMatches ? snippet.lastSamplesPassed : null,
-          samplesTotal: hashMatches ? snippet.lastSamplesTotal : null,
-        };
-      }),
+      latest.map((snippet) => ({
+        submissionId: submission.id,
+        problemId: snippet.problemId,
+        language: snippet.language,
+        code: snippet.code,
+      })),
     )
     .returning({
       id: submissionSnippets.id,

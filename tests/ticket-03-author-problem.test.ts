@@ -36,6 +36,10 @@ const twoCases = [
   { input: "3 2 4\n6\n", expectedOutput: "1 2\n" },
 ];
 
+const hiddenCases = [
+  { input: "1 1 2 3\n3\n", expectedOutput: "0 2\n" },
+];
+
 beforeEach(async () => {
   await insertUserRole(organizer.id, "organizer");
 });
@@ -49,6 +53,7 @@ describe("author a problem", () => {
       difficulty: "Easy",
       statementMd: "Return the indices of the two numbers that add up to the target.",
       sampleCases: twoCases,
+      hiddenCases,
     });
 
     expect(problem.title).toBe("Two Sum");
@@ -69,6 +74,7 @@ describe("author a problem", () => {
         title: "   ",
         statementMd: "Find the pair.",
         sampleCases: twoCases,
+        hiddenCases,
       }),
     ).rejects.toMatchObject({ code: "title_required" });
 
@@ -117,12 +123,30 @@ describe("author a problem", () => {
     await expect(listProblems(event.id)).resolves.toHaveLength(0);
   });
 
+  it("requires at least one hidden test case so every problem can be auto-graded", async () => {
+    const event = await insertEvent({ createdBy: organizer.id });
+
+    await expect(
+      createProblem(actor(organizer), event.id, {
+        title: "Samples only",
+        statementMd: "Find the pair.",
+        sampleCases: twoCases,
+      }),
+    ).rejects.toMatchObject({
+      code: "hidden_cases_missing",
+      message: expect.stringContaining("hidden test case"),
+    });
+
+    await expect(listProblems(event.id)).resolves.toHaveLength(0);
+  });
+
   it("replaces the sample test cases and fields when a problem is edited", async () => {
     const event = await insertEvent({ createdBy: organizer.id });
     const problem = await createProblem(actor(organizer), event.id, {
       title: "Two Sum",
       statementMd: "Find the pair.",
       sampleCases: twoCases,
+      hiddenCases,
     });
 
     await updateProblem(actor(organizer), problem.id, {
@@ -133,6 +157,7 @@ describe("author a problem", () => {
         { input: "1 2 3 4\n5\n", expectedOutput: "1 4\n" },
         { input: "0 0 3 4\n0\n", expectedOutput: "1 2\n" },
       ],
+      hiddenCases,
     });
 
     const [edited] = await listProblems(event.id);
@@ -155,6 +180,7 @@ describe("author a problem", () => {
       title: "First",
       statementMd: "First statement.",
       sampleCases: twoCases,
+      hiddenCases,
     });
     await createProblem(actor(organizer), event.id, {
       title: "Second",
@@ -163,6 +189,7 @@ describe("author a problem", () => {
         { input: "second-a\n", expectedOutput: "A\n" },
         { input: "second-b\n", expectedOutput: "B\n" },
       ],
+      hiddenCases,
     });
 
     const reloaded = await listProblems(event.id);
@@ -185,6 +212,7 @@ describe("author a problem", () => {
         title,
         statementMd: `${title} statement.`,
         sampleCases: twoCases,
+        hiddenCases,
       });
     }
 
@@ -223,12 +251,14 @@ describe("author a problem", () => {
       title: "No label",
       statementMd: "First statement.",
       sampleCases: twoCases,
+      hiddenCases,
     });
     const labelled = await createProblem(actor(organizer), event.id, {
       title: "Hard one",
       difficulty: "Hard",
       statementMd: "Second statement.",
       sampleCases: twoCases,
+      hiddenCases,
     });
 
     expect(withoutDifficulty.difficulty).toBeNull();
@@ -253,6 +283,7 @@ describe("author a problem", () => {
         title: "Before start",
         statementMd: "Statement.",
         sampleCases: twoCases,
+        hiddenCases,
       }),
     ).rejects.toMatchObject({ code: "event_not_draft" });
 
@@ -270,6 +301,7 @@ describe("author a problem", () => {
         title: "Too late",
         statementMd: "Statement.",
         sampleCases: twoCases,
+        hiddenCases,
       }),
     ).rejects.toMatchObject({ code: "event_not_draft" });
 
@@ -281,6 +313,7 @@ describe("author a problem", () => {
       title: "Authored while draft",
       statementMd: "Statement.",
       sampleCases: twoCases,
+      hiddenCases,
     });
 
     // The event moves on after the problem was authored.
@@ -294,6 +327,7 @@ describe("author a problem", () => {
         title: "Changed",
         statementMd: "Statement.",
         sampleCases: twoCases,
+        hiddenCases,
       }),
     ).rejects.toMatchObject({ code: "event_not_draft" });
 
@@ -308,6 +342,7 @@ describe("author a problem", () => {
       title: "Organizer's problem",
       statementMd: "Statement.",
       sampleCases: twoCases,
+      hiddenCases,
     });
 
     await expect(
@@ -315,6 +350,7 @@ describe("author a problem", () => {
         title: "Participant's problem",
         statementMd: "Statement.",
         sampleCases: twoCases,
+        hiddenCases,
       }),
     ).rejects.toMatchObject({ code: "not_organizer" });
 
@@ -323,6 +359,7 @@ describe("author a problem", () => {
         title: "Hijacked",
         statementMd: "Statement.",
         sampleCases: twoCases,
+        hiddenCases,
       }),
     ).rejects.toMatchObject({ code: "not_organizer" });
 
@@ -342,6 +379,7 @@ describe("author a problem", () => {
         title: "Not mine",
         statementMd: "Statement.",
         sampleCases: twoCases,
+        hiddenCases,
       }),
     ).rejects.toMatchObject({ code: "event_not_found" });
   });
@@ -354,6 +392,7 @@ describe("author a problem", () => {
         title,
         statementMd: `${title} statement.`,
         sampleCases: twoCases,
+        hiddenCases,
       });
     }
 
@@ -396,6 +435,7 @@ describe("author a problem", () => {
       title: "Frozen",
       statementMd: "Statement.",
       sampleCases: twoCases,
+      hiddenCases,
     });
 
     await db
@@ -429,6 +469,7 @@ describe("author a problem", () => {
       title: "Mine",
       statementMd: "Statement.",
       sampleCases: twoCases,
+      hiddenCases,
     });
     const otherProblem = await createProblem(
       actor(organizer),
@@ -437,6 +478,7 @@ describe("author a problem", () => {
         title: "Second",
         statementMd: "Statement.",
         sampleCases: twoCases,
+        hiddenCases,
       },
     );
 

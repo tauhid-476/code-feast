@@ -45,7 +45,10 @@ export type ProblemInput = {
   hiddenCases?: SampleCaseInput[];
 };
 
-/** SPEC §4.2: exactly two Sample Test Cases per problem. */
+/**
+ * SPEC §4.2: exactly two visible Sample Test Cases per problem, plus at least
+ * one Hidden Test Case so every problem can be auto-graded on submit.
+ */
 export const SAMPLE_CASE_COUNT = 2;
 
 type Transaction = Parameters<
@@ -234,6 +237,12 @@ function validateSampleCases(
     throw new DomainError(
       "sample_cases_too_many",
       "A problem holds exactly two sample test cases.",
+    );
+  }
+  if (hiddenInputs.length === 0) {
+    throw new DomainError(
+      "hidden_cases_missing",
+      "Add at least one hidden test case so submissions can be auto-graded.",
     );
   }
 
