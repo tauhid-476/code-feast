@@ -1,19 +1,26 @@
 {
-  "version": 1,
   "skills": {
+    "agent-browser": {
+      "commit": "95bad4a1944efb5f38824f9a81ab0b4c27825be6",
+      "computedHash": "a0dfac7503f69bcf529b2660fc79964064c4f179eb65695904ddc45fc0d99d20",
+      "skillPath": "skills/agent-browser/SKILL.md",
+      "source": "vercel-labs/agent-browser",
+      "sourceType": "github"
+    },
     "chaiui": {
+      "computedHash": "d53bba62d9cc38b8249f00bd1aabeca200decbe928da9dfd7cf6023a285c5a52",
       "source": "ui.chaicode.com",
-      "sourceUrl": "https://ui.chaicode.com",
       "sourceType": "well-known",
-      "computedHash": "3257f541564437e090d209c21b63489b8a3ae609c10a08a88edfb9c54cdab47a",
+      "sourceUrl": "https://ui.chaicode.com",
       "wellKnownDigest": "sha256:8d150c65ffb0423802b06271e72bff52a86270dde8ce3d10a2d730ddfb5efcee"
     },
     "chaiui-review": {
+      "computedHash": "a1fa71974741ff50ad93b4282752b6fb13a6da0f0353e7298b59df07708621ef",
       "source": "ui.chaicode.com",
-      "sourceUrl": "https://ui.chaicode.com",
       "sourceType": "well-known",
-      "computedHash": "47e97634b300b32c97c27f51dd60037b677acca37d3e41650a25011440502fde",
+      "sourceUrl": "https://ui.chaicode.com",
       "wellKnownDigest": "sha256:e9ccb5a90d1b853560799347dd391373fbbe992acc9fee674bae525acb9816f7"
     }
-  }
+  },
+  "version": 2
 }
